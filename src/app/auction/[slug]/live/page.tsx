@@ -15,7 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import { FullAuctionState } from '@/lib/auctionTypes';
-import { supabase } from '@/lib/supabase';
+import { realtimeClient as supabase } from '@/lib/realtimeClient';
 
 function getInitials(name: string): string {
   if (!name) return 'PL';

@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { FullAuctionState, TournamentTeam } from '@/lib/auctionTypes';
-import { supabase } from '@/lib/supabase';
+import { realtimeClient as supabase } from '@/lib/realtimeClient';
 
 function getInitials(name: string): string {
   if (!name) return 'PL';

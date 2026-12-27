@@ -44,7 +44,7 @@ import {
 } from 'lucide-react';
 import { FullAuctionState, TournamentTeam, PlayerAuctionStatus, SoldRecord } from '@/lib/auctionTypes';
 import { PlayingRole, BattingStyle, BowlingStyle } from '@/lib/types';
-import { supabase } from '@/lib/supabase';
+import { realtimeClient as supabase } from '@/lib/realtimeClient';
 import { compressImage } from '@/lib/utils';
 
 function getInitials(name: string): string {

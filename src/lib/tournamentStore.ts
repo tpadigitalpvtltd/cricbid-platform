@@ -232,7 +232,7 @@ export async function getAllTournamentsAsync(): Promise<Tournament[]> {
       .select('id, slug, title, tagline, city, venue, registration_deadline, auction_date, is_paid, entry_fee, organizer_name, organizer_contact, registered_count, created_at')
       .order('created_at', { ascending: false });
 
-    const { data, error } = await withTimeout(query, 2500);
+    const { data, error } = await withTimeout(query, 8000);
 
     if (!error && Array.isArray(data) && data.length > 0) {
       const mapped = data
@@ -292,7 +292,7 @@ export async function getTournamentBySlugAsync(slug: string): Promise<Tournament
       .ilike('tournament_slug', cleanSlug)
       .neq('payment_status', 'PENDING_PAYMENT');
 
-    const [tRes, pRes] = await withTimeout(Promise.all([tQuery, pQuery]), 650);
+    const [tRes, pRes] = await withTimeout(Promise.all([tQuery, pQuery]), 8000);
 
     if (tRes && !tRes.error && tRes.data) {
       const model = mapDbTournamentToModel(tRes.data);
@@ -300,6 +300,11 @@ export async function getTournamentBySlugAsync(slug: string): Promise<Tournament
       model.registeredCount = Math.max(Number(tRes.data.registered_count) || 0, playerCount);
       if (!model.bannerUrl || model.bannerUrl.startsWith('data:image/')) {
         model.bannerUrl = `/api/tournament-banner/${encodeURIComponent(model.slug)}`;
+      }
+      // Cache into warm memory so subsequent hits are instant
+      const existingList = readTournamentsFromFile();
+      if (!existingList.some((t) => t.slug.toLowerCase() === model.slug.toLowerCase())) {
+        saveTournamentsToFile([model, ...existingList]);
       }
       return model;
     }
@@ -365,26 +370,48 @@ export function createTournament(
 export async function createTournamentAsync(
   input: Omit<Tournament, 'id' | 'slug' | 'registeredCount' | 'createdAt'> & { slug?: string }
 ): Promise<Tournament> {
-  const tournament = createTournament(input);
-  try {
-    await supabase.from('tournaments').upsert({
-      id: tournament.id,
-      slug: tournament.slug,
-      title: tournament.title,
-      tagline: tournament.tagline || '',
-      city: tournament.city,
-      venue: tournament.venue,
-      banner_url: tournament.bannerUrl,
-      registration_deadline: tournament.registrationDeadline,
-      auction_date: tournament.auctionDate,
-      is_paid: tournament.isPaid,
-      entry_fee: tournament.entryFee,
-      google_sheet_url: tournament.googleSheetUrl || '',
-      organizer_name: tournament.organizerName,
-      organizer_contact: tournament.organizerContact,
-      registered_count: 0,
-    });
-  } catch (err) {}
+  const tournaments = readTournamentsFromFile();
+
+  const generatedSlug =
+    input.slug ||
+    input.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)+/g, '') + `-${Date.now().toString(36).substring(2, 6)}`;
+
+  const tournament: Tournament = {
+    ...input,
+    id: `tourn_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`,
+    slug: generatedSlug,
+    registeredCount: 0,
+    createdAt: new Date().toISOString(),
+  };
+
+  const { error } = await supabase.from('tournaments').upsert({
+    id: tournament.id,
+    slug: tournament.slug,
+    title: tournament.title,
+    tagline: tournament.tagline || '',
+    city: tournament.city,
+    venue: tournament.venue,
+    banner_url: tournament.bannerUrl,
+    registration_deadline: tournament.registrationDeadline,
+    auction_date: tournament.auctionDate,
+    is_paid: tournament.isPaid,
+    entry_fee: tournament.entryFee,
+    google_sheet_url: tournament.googleSheetUrl || '',
+    organizer_name: tournament.organizerName,
+    organizer_contact: tournament.organizerContact,
+    registered_count: 0,
+    created_at: tournament.createdAt,
+  });
+
+  if (error) {
+    console.error('Firestore createTournamentAsync error:', error);
+  }
+
+  const updated = [tournament, ...tournaments.filter((t) => t.slug !== tournament.slug)];
+  saveTournamentsToFile(updated);
   return tournament;
 }
 
@@ -750,7 +777,7 @@ export async function getAllPlayersAsync(): Promise<RegistrationSubmission[]> {
       .neq('payment_status', 'PENDING_PAYMENT')
       .order('created_at', { ascending: false });
 
-    const { data, error } = await withTimeout(query, 2500);
+    const { data, error } = await withTimeout(query, 8000);
 
     if (!error && Array.isArray(data) && data.length > 0) {
       const existingLocal = readPlayersFromFile();

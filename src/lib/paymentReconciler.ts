@@ -56,15 +56,15 @@ export async function reconcileMissingTournamentPayments(slug: string): Promise<
       .ilike('tournament_slug', slug);
 
     const existingPaymentIds = new Set(
-      (dbPlayers || []).map((p) => p.payment_id).filter(Boolean)
+      (dbPlayers || []).map((p: any) => p.payment_id).filter(Boolean)
     );
     const existingOrderIds = new Set(
-      (dbPlayers || []).map((p) => p.order_id).filter(Boolean)
+      (dbPlayers || []).map((p: any) => p.order_id).filter(Boolean)
     );
     const existingPhones = new Set(
       (dbPlayers || [])
-        .filter((p) => p.payment_status !== 'PENDING_PAYMENT')
-        .map((p) => clean10DigitPhone(p.phone || ''))
+        .filter((p: any) => p.payment_status !== 'PENDING_PAYMENT')
+        .map((p: any) => clean10DigitPhone(p.phone || ''))
         .filter(Boolean)
     );
 
