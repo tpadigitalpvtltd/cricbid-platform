@@ -139,7 +139,7 @@ export default function HostTournamentPage() {
 
         {/* Creation Success Modal / Banner */}
         {createdSlug && (
-          <div className="mb-8 p-6 rounded-3xl bg-emerald-950/80 border-2 border-emerald-500/50 shadow-[0_0_30px_rgba(16,232,123,0.3)] text-center animate-in zoom-in-95">
+          <div className="mb-8 p-6 rounded-3xl glass-panel-neon text-center animate-in zoom-in-95">
             <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto mb-3">
               <CheckCircle2 className="w-8 h-8" />
             </div>
@@ -173,7 +173,7 @@ export default function HostTournamentPage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           
           {/* Section 1: Tournament Essentials */}
-          <div className="bg-slate-900/60 rounded-3xl p-5 sm:p-7 border border-slate-800 backdrop-blur-md shadow-xl">
+          <div className="glass-card rounded-3xl p-5 sm:p-7">
             <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-800">
               <div className="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold text-xs">
                 1
@@ -257,7 +257,7 @@ export default function HostTournamentPage() {
           </div>
 
           {/* Section 2: Banner / Cover Photo & Schedule */}
-          <div className="bg-slate-900/60 rounded-3xl p-5 sm:p-7 border border-slate-800 backdrop-blur-md shadow-xl">
+          <div className="glass-card rounded-3xl p-5 sm:p-7">
             <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-800">
               <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-xs">
                 2
@@ -453,7 +453,7 @@ export default function HostTournamentPage() {
           </div>
 
           {/* Section 3: Organizer Contact Details */}
-          <div className="bg-slate-900/60 rounded-3xl p-5 sm:p-7 border border-slate-800 backdrop-blur-md shadow-xl">
+          <div className="glass-card rounded-3xl p-5 sm:p-7">
             <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-800">
               <div className="w-7 h-7 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-bold text-xs">
                 3

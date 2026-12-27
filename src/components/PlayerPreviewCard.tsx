@@ -65,11 +65,11 @@ export const PlayerPreviewCard: React.FC<PlayerPreviewCardProps> = ({
         </span>
       </div>
 
-      {/* Broadcast Holographic Card Container */}
-      <div className="relative rounded-3xl p-[2px] bg-gradient-to-b from-amber-400 via-amber-500/40 to-emerald-400/40 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9)] overflow-hidden transition-all duration-300 group hover:shadow-[0_20px_60px_-10px_rgba(245,158,11,0.3)]">
+      {/* Broadcast Holographic Liquid Glass Card Container */}
+      <div className="relative rounded-3xl p-[1.5px] bg-gradient-to-br from-amber-300/70 via-white/25 to-emerald-400/60 shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] overflow-hidden transition-all duration-300 group hover:shadow-[0_24px_68px_-10px_rgba(245,158,11,0.32)]">
         
-        {/* Glow ambient background inside */}
-        <div className="relative rounded-[22px] bg-[#080d1a] overflow-hidden text-slate-100 p-5 sm:p-6 border border-slate-800/90">
+        {/* Frosted Liquid Glass Inner Surface */}
+        <div className="relative rounded-[22px] bg-gradient-to-br from-white/[0.10] via-slate-900/70 to-slate-950/85 backdrop-blur-2xl overflow-hidden text-slate-100 p-5 sm:p-6 border border-white/15 player-card-shine">
           
           {/* Top subtle shine / ambient lights */}
           <div className="absolute top-0 right-0 w-56 h-56 bg-amber-500/15 rounded-full blur-3xl pointer-events-none" />
@@ -167,28 +167,28 @@ export const PlayerPreviewCard: React.FC<PlayerPreviewCardProps> = ({
           </div>
 
           {/* Highlights & Stats Quote Box */}
-          <div className="bg-slate-950/80 rounded-2xl p-3.5 border border-slate-800 mb-4 shadow-inner">
-            <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
+          <div className="glass-surface rounded-2xl p-3.5 mb-4">
+            <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-300 mb-1.5">
               <span className="flex items-center gap-1 text-amber-400">
                 <Award className="w-3 h-3" /> Career Highlights & Stats
               </span>
-              <span className="text-slate-500 font-mono">AUCTION PROFILE</span>
+              <span className="text-slate-400 font-mono">AUCTION PROFILE</span>
             </div>
             {stats.trim() ? (
-              <p className="text-xs text-slate-200 line-clamp-3 leading-relaxed">
+              <p className="text-xs text-slate-100 line-clamp-3 leading-relaxed">
                 &ldquo;{stats.trim()}&rdquo;
               </p>
             ) : (
-              <p className="text-xs text-slate-500 italic">
+              <p className="text-xs text-slate-400 italic">
                 Your stats and achievements will appear here.
               </p>
             )}
           </div>
 
           {/* Auction Financials Matrix */}
-          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-800/80">
-            <div className="bg-slate-950/90 rounded-xl p-2.5 text-center border border-slate-800">
-              <span className="block text-[9px] font-black uppercase tracking-wider text-slate-400">
+          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-white/10">
+            <div className="glass-surface rounded-xl p-2.5 text-center">
+              <span className="block text-[9px] font-black uppercase tracking-wider text-slate-300">
                 Tournament Fee
               </span>
               <span className={`text-sm font-black ${isFree ? 'text-emerald-400' : 'text-amber-400'}`}>
@@ -196,8 +196,8 @@ export const PlayerPreviewCard: React.FC<PlayerPreviewCardProps> = ({
               </span>
             </div>
 
-            <div className="bg-slate-950/90 rounded-xl p-2.5 text-center border border-slate-800">
-              <span className="block text-[9px] font-black uppercase tracking-wider text-slate-400">
+            <div className="glass-surface rounded-xl p-2.5 text-center">
+              <span className="block text-[9px] font-black uppercase tracking-wider text-slate-300">
                 Draft Status
               </span>
               <span className="text-sm font-black text-emerald-400 flex items-center justify-center gap-1">

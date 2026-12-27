@@ -94,7 +94,7 @@ export default function HomePage() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mt-8">
           <Link
             href="/host"
-            className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-400 hover:from-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-[0_0_25px_rgba(16,232,123,0.4)] transition-all flex items-center justify-center gap-2 transform active:scale-95"
+            className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 font-black text-xs uppercase tracking-wider shadow-[0_0_30px_rgba(16,232,123,0.42),inset_0_1px_0_rgba(255,255,255,0.5)] transition-all flex items-center justify-center gap-2 transform hover:-translate-y-0.5 active:scale-95"
           >
             <PlusCircle className="w-4 h-4 text-slate-950" />
             <span>+ Host Free Auction</span>
@@ -102,7 +102,7 @@ export default function HomePage() {
 
           <a
             href="#explore"
-            className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-400 hover:text-amber-300 font-black text-xs uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-7 py-3.5 rounded-2xl glass-pill hover:bg-white/[0.12] hover:border-amber-400/50 text-amber-300 font-black text-xs uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-2 transform hover:-translate-y-0.5"
           >
             <Trophy className="w-4 h-4 text-amber-400" />
             <span>Explore Live Tournaments</span>
@@ -110,22 +110,22 @@ export default function HomePage() {
         </div>
 
         {/* Live Metrics Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto mt-12 pt-8 border-t border-slate-800/80">
-          <div className="p-3 bg-slate-900/40 rounded-xl border border-slate-800">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Active Tournaments</span>
-            <span className="text-xl sm:text-2xl font-black text-white">{tournaments.length}</span>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto mt-12 pt-8 border-t border-white/10">
+          <div className="p-4 glass-surface rounded-2xl hover:border-white/25 transition-all">
+            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Active Tournaments</span>
+            <span className="text-2xl sm:text-3xl font-black text-white mt-0.5 block">{tournaments.length}</span>
           </div>
-          <div className="p-3 bg-slate-900/40 rounded-xl border border-slate-800">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Registrations</span>
-            <span className="text-xl sm:text-2xl font-black text-amber-400">{totalRegistered}</span>
+          <div className="p-4 glass-surface rounded-2xl hover:border-amber-400/35 transition-all">
+            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Total Registrations</span>
+            <span className="text-2xl sm:text-3xl font-black text-amber-400 mt-0.5 block">{totalRegistered}</span>
           </div>
-          <div className="p-3 bg-slate-900/40 rounded-xl border border-slate-800">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Organizer Tier</span>
-            <span className="text-xl sm:text-2xl font-black text-emerald-400">100% FREE</span>
+          <div className="p-4 glass-surface rounded-2xl hover:border-emerald-400/35 transition-all">
+            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Organizer Tier</span>
+            <span className="text-2xl sm:text-3xl font-black text-emerald-400 mt-0.5 block">100% FREE</span>
           </div>
-          <div className="p-3 bg-slate-900/40 rounded-xl border border-slate-800">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Razorpay Live</span>
-            <span className="text-xl sm:text-2xl font-black text-cyan-400">Active</span>
+          <div className="p-4 glass-surface rounded-2xl hover:border-cyan-400/35 transition-all">
+            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Cloud Engine</span>
+            <span className="text-2xl sm:text-3xl font-black text-cyan-400 mt-0.5 block">LIVE</span>
           </div>
         </div>
       </section>
@@ -134,28 +134,28 @@ export default function HomePage() {
       <section id="explore" className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full z-10">
         
         {/* Filter & Search Header */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-8 bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-8 glass-card p-4 rounded-2xl">
           <div className="flex items-center gap-2 w-full md:w-auto">
             <div className="relative flex-1 md:w-80">
-              <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search tournament, city, or venue..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-amber-400"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-input text-white text-xs focus:outline-none placeholder:text-slate-400"
               />
             </div>
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 self-start md:self-auto overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
+          <div className="flex items-center gap-2 self-start md:self-auto overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
             <button
               onClick={() => setFilterType('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all ${
                 filterType === 'all'
-                  ? 'bg-amber-400 text-slate-950 shadow-md'
-                  : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                  ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.35)]'
+                  : 'glass-pill text-slate-300 hover:text-white hover:bg-white/[0.12]'
               }`}
             >
               All Tournaments ({tournaments.length})
@@ -163,10 +163,10 @@ export default function HomePage() {
 
             <button
               onClick={() => setFilterType('free')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1 ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1 ${
                 filterType === 'free'
-                  ? 'bg-emerald-400 text-slate-950 shadow-md'
-                  : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                  ? 'bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 shadow-[0_0_20px_rgba(16,232,123,0.35)]'
+                  : 'glass-pill text-slate-300 hover:text-white hover:bg-white/[0.12]'
               }`}
             >
               <Zap className="w-3 h-3" /> Free Entry
@@ -174,10 +174,10 @@ export default function HomePage() {
 
             <button
               onClick={() => setFilterType('paid')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1 ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1 ${
                 filterType === 'paid'
-                  ? 'bg-amber-400 text-slate-950 shadow-md'
-                  : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                  ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.35)]'
+                  : 'glass-pill text-slate-300 hover:text-white hover:bg-white/[0.12]'
               }`}
             >
               <Lock className="w-3 h-3" /> Paid Entry
@@ -217,7 +217,7 @@ export default function HomePage() {
               return (
                 <div
                   key={tournament.id}
-                  className="rounded-3xl bg-slate-900/70 border border-slate-800 overflow-hidden flex flex-col group hover:border-amber-500/40 transition-all duration-300 shadow-xl hover:shadow-[0_10px_30px_rgba(0,0,0,0.5)]"
+                  className="rounded-3xl glass-card overflow-hidden flex flex-col group hover:border-amber-400/50 hover:-translate-y-1.5 transition-all duration-300"
                 >
                   {/* Thumbnail Banner */}
                   <div className="relative h-44 w-full overflow-hidden">
@@ -323,22 +323,22 @@ export default function HomePage() {
 
       {/* Host CTA Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 w-full">
-        <div className="relative rounded-3xl p-8 sm:p-12 overflow-hidden bg-gradient-to-r from-slate-950 via-slate-900 to-[#0c182b] border border-amber-500/30 shadow-[0_0_50px_rgba(245,158,11,0.15)] flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="relative rounded-3xl p-8 sm:p-12 overflow-hidden glass-panel-gold flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="max-w-xl text-center md:text-left">
-            <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-wider border border-emerald-500/30 inline-block mb-2">
+            <span className="px-3 py-1 rounded-full glass-pill text-emerald-300 text-[10px] font-black uppercase tracking-wider border-emerald-400/40 inline-block mb-2">
               For Tournament Committees & Clubs
             </span>
             <h2 className="text-2xl sm:text-3xl font-black uppercase text-white font-sans">
               Organizing A Cricket Tournament?
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
               Launch your auction pool registration portal in under 2 minutes. Collect player registrations, generate verified digital holographic passes, and manage your auction pool seamlessly.
             </p>
           </div>
 
           <Link
             href="/host"
-            className="px-6 py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-400 hover:from-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-[0_0_25px_rgba(16,232,123,0.4)] transition-all shrink-0 flex items-center gap-2 transform active:scale-95"
+            className="px-6 py-4 rounded-2xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 hover:from-emerald-300 text-slate-950 font-black text-xs uppercase tracking-wider shadow-[0_0_30px_rgba(16,232,123,0.45),inset_0_1px_0_rgba(255,255,255,0.5)] transition-all shrink-0 flex items-center gap-2 transform hover:-translate-y-0.5 active:scale-95"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Host Free Tournament Now</span>
@@ -347,7 +347,7 @@ export default function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer className="w-full border-t border-slate-900 bg-slate-950/80 py-8 text-center text-xs text-slate-500 z-10">
+      <footer className="w-full border-t border-white/10 bg-white/[0.03] backdrop-blur-xl py-8 text-center text-xs text-slate-400 z-10">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 justify-center sm:justify-start">
             <span className="text-sm font-black text-white uppercase">Cric<span className="text-amber-400">Bid</span></span>

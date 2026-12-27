@@ -80,9 +80,9 @@ export const PlayersDirectory: React.FC<PlayersDirectoryProps> = ({
   ];
 
   return (
-    <div className="w-full bg-slate-900/60 rounded-3xl p-5 sm:p-7 border border-slate-800 shadow-2xl backdrop-blur-md">
+    <div className="w-full glass-card rounded-3xl p-5 sm:p-7">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-white/10">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />

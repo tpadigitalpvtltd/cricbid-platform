@@ -181,7 +181,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
     <form onSubmit={validateAndSubmit} className="space-y-6">
       
       {/* Step Progress Header */}
-      <div className="bg-slate-900/80 backdrop-blur-md rounded-2xl p-3 sm:p-4 border border-slate-800 shadow-xl">
+      <div className="glass-card rounded-2xl p-3 sm:p-4">
         <div className="grid grid-cols-4 gap-2 text-center">
           
           <div className="flex flex-col items-center">
@@ -246,7 +246,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
       </div>
 
       {/* SECTION 1: Player Identity & Photo */}
-      <div className="relative rounded-3xl bg-[#0c1222] border border-slate-800 shadow-xl p-5 sm:p-7">
+      <div className="relative rounded-3xl glass-card p-5 sm:p-7">
         <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-slate-950 font-black shadow-lg">
@@ -482,7 +482,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
         </div>
 
       {/* SECTION 2: Cricket Role & Playing Specialization */}
-      <div className="relative rounded-3xl bg-[#0c1222] border border-slate-800 shadow-xl p-5 sm:p-7">
+      <div className="relative rounded-3xl glass-card p-5 sm:p-7">
         <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-black shadow-lg">
@@ -586,7 +586,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
         </div>
 
       {/* SECTION 3: Career Achievements & Quick Tags */}
-      <div className="relative rounded-3xl bg-[#0c1222] border border-slate-800 shadow-xl p-5 sm:p-7">
+      <div className="relative rounded-3xl glass-card p-5 sm:p-7">
         <div className="flex items-center gap-3 pb-4 mb-4 border-b border-slate-800">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-400 flex items-center justify-center text-slate-950 font-black shadow-lg">
               3

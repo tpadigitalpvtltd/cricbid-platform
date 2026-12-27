@@ -432,7 +432,7 @@ export default function TournamentRegistrationPage() {
         <Toast toasts={toasts} onDismiss={removeToast} />
         <Navbar />
         <div className="flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-[#090f1e]/90 border border-slate-800 rounded-3xl p-6 sm:p-8 text-center shadow-2xl backdrop-blur-md">
+          <div className="max-w-md w-full glass-card rounded-3xl p-6 sm:p-8 text-center">
             <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-4">
               <Trophy className="w-8 h-8" />
             </div>
@@ -476,7 +476,7 @@ export default function TournamentRegistrationPage() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 z-10">
         
         {/* Tournament Hero Header Card */}
-        <div className="relative rounded-3xl overflow-hidden border border-slate-800 bg-slate-950/80 mb-6 shadow-2xl">
+        <div className="relative rounded-3xl overflow-hidden glass-card mb-6">
           <div className="h-36 sm:h-48 w-full relative">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -541,8 +541,8 @@ export default function TournamentRegistrationPage() {
 
             {/* Quick Status Pill */}
             <div className="shrink-0 hidden sm:block">
-              <div className="px-5 py-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-right shadow-lg">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">Registration Fee</span>
+              <div className="px-5 py-3 rounded-2xl glass-surface text-right">
+                <span className="text-[10px] font-bold uppercase text-slate-300 block">Registration Fee</span>
                 <span className={`text-2xl lg:text-3xl font-black ${isFree ? 'text-emerald-400' : 'text-amber-400'}`}>
                   {isFree ? 'FREE (₹0)' : `₹${entryFee}`}
                 </span>
@@ -561,7 +561,7 @@ export default function TournamentRegistrationPage() {
         </div>
 
         {/* View Toggle Bar (Register Form vs Registered Players Pool) */}
-        <div id="registration-section" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6 bg-slate-900/90 p-2.5 rounded-2xl border border-slate-800 shadow-xl">
+        <div id="registration-section" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6 glass-card p-2.5 rounded-2xl">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"

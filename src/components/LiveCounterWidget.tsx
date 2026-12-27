@@ -58,7 +58,7 @@ export const LiveCounterWidget: React.FC<LiveCounterWidgetProps> = ({
   }, [tournamentSlug]);
 
   return (
-    <div className="w-full rounded-2xl bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-emerald-500/10 border border-amber-500/30 p-3 sm:p-4 backdrop-blur-md shadow-[0_0_30px_rgba(245,158,11,0.15)] flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in">
+    <div className="w-full rounded-2xl glass-panel-gold p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in">
       
       {/* Left: Dynamic Live Counter */}
       <div className="flex items-center gap-3">
@@ -97,7 +97,7 @@ export const LiveCounterWidget: React.FC<LiveCounterWidgetProps> = ({
           type="button"
           onClick={fetchLiveCount}
           disabled={isRefreshing}
-          className="p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-colors flex items-center gap-1 text-[11px]"
+          className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.12] text-slate-200 hover:text-white transition-all flex items-center gap-1.5 text-[11px] font-bold"
           title="Refresh Live Count"
         >
           <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${isRefreshing ? 'animate-spin' : ''}`} />
