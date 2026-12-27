@@ -174,7 +174,7 @@ export default function HostTournamentPage() {
           
           {/* Section 1: Tournament Essentials */}
           <div className="glass-card rounded-3xl p-5 sm:p-7">
-            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-800">
+            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-white/10">
               <div className="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold text-xs">
                 1
               </div>
@@ -198,7 +198,7 @@ export default function HostTournamentPage() {
                     placeholder="e.g. Pune T20 Super Cup 2026"
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 transition-all placeholder:text-slate-600"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-input text-white text-sm focus:outline-none placeholder:text-slate-400"
                   />
                 </div>
                 {errors.title && <p className="text-xs text-rose-400 mt-1">{errors.title}</p>}
@@ -214,7 +214,7 @@ export default function HostTournamentPage() {
                   placeholder="e.g. Season 2 • Night Floodlight Championship"
                   value={form.tagline}
                   onChange={(e) => setForm({ ...form, tagline: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 transition-all placeholder:text-slate-600"
+                  className="w-full px-4 py-2.5 rounded-xl glass-input text-white text-sm focus:outline-none placeholder:text-slate-400"
                 />
               </div>
 
@@ -233,7 +233,7 @@ export default function HostTournamentPage() {
                       placeholder="e.g. Pune"
                       value={form.city}
                       onChange={(e) => setForm({ ...form, city: e.target.value })}
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 transition-all placeholder:text-slate-600"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-input text-white text-sm focus:outline-none placeholder:text-slate-400"
                     />
                   </div>
                   {errors.city && <p className="text-xs text-rose-400 mt-1">{errors.city}</p>}
@@ -248,7 +248,7 @@ export default function HostTournamentPage() {
                     placeholder="e.g. MCA Stadium Complex"
                     value={form.venue}
                     onChange={(e) => setForm({ ...form, venue: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 transition-all placeholder:text-slate-600"
+                    className="w-full px-4 py-2.5 rounded-xl glass-input text-white text-sm focus:outline-none placeholder:text-slate-400"
                   />
                   {errors.venue && <p className="text-xs text-rose-400 mt-1">{errors.venue}</p>}
                 </div>
@@ -258,7 +258,7 @@ export default function HostTournamentPage() {
 
           {/* Section 2: Banner / Cover Photo & Schedule */}
           <div className="glass-card rounded-3xl p-5 sm:p-7">
-            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-800">
+            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-white/10">
               <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-xs">
                 2
               </div>
@@ -454,7 +454,7 @@ export default function HostTournamentPage() {
 
           {/* Section 3: Organizer Contact Details */}
           <div className="glass-card rounded-3xl p-5 sm:p-7">
-            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-800">
+            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-white/10">
               <div className="w-7 h-7 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-bold text-xs">
                 3
               </div>
@@ -473,7 +473,7 @@ export default function HostTournamentPage() {
                   placeholder="e.g. Maharashtra Sports Club"
                   value={form.organizerName}
                   onChange={(e) => setForm({ ...form, organizerName: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 transition-all placeholder:text-slate-600"
+                  className="w-full px-4 py-2.5 rounded-xl glass-input text-white text-sm focus:outline-none placeholder:text-slate-400"
                 />
               </div>
 

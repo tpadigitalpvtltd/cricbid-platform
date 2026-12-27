@@ -280,8 +280,8 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
 
             <div className={`flex flex-col sm:flex-row items-center gap-5 p-4 sm:p-5 rounded-2xl border transition-all ${
               errors.photo
-                ? 'border-rose-500 bg-rose-950/20 shadow-[0_0_20px_rgba(244,63,94,0.25)]'
-                : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'
+                ? 'border-rose-500 bg-rose-950/25 shadow-[0_0_24px_rgba(244,63,94,0.28)]'
+                : 'glass-surface hover:border-white/25'
             }`}>
               
               {/* Photo Avatar Frame */}
@@ -383,10 +383,10 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                     onChange({ fullName: e.target.value });
                     if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: '' }));
                   }}
-                  className={`w-full pl-10 pr-4 py-3 rounded-xl bg-slate-950 border text-white text-sm focus:outline-none transition-all placeholder:text-slate-600 font-medium ${
+                  className={`w-full pl-10 pr-4 py-3 rounded-xl glass-input text-white text-sm focus:outline-none placeholder:text-slate-400 font-medium ${
                     errors.fullName
                       ? 'border-rose-500 ring-2 ring-rose-500/30'
-                      : 'border-slate-800 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
+                      : ''
                   }`}
                 />
               </div>
@@ -404,8 +404,8 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
               <label className="block text-xs font-black uppercase tracking-wider text-slate-200 mb-2">
                 WhatsApp / Mobile <span className="text-amber-400">*</span>
               </label>
-              <div className="relative flex rounded-xl border border-slate-800 bg-slate-950 overflow-hidden focus-within:border-amber-400 focus-within:ring-2 focus-within:ring-amber-400/20 transition-all">
-                <div className="px-3 py-3 bg-slate-900 border-r border-slate-800 text-xs font-black text-amber-400 flex items-center gap-1 select-none shrink-0">
+              <div className="relative flex rounded-xl glass-input overflow-hidden focus-within:border-amber-400/70 focus-within:ring-2 focus-within:ring-amber-400/20 transition-all">
+                <div className="px-3 py-3 bg-white/[0.06] border-r border-white/10 text-xs font-black text-amber-300 flex items-center gap-1 select-none shrink-0">
                   <span>🇮🇳</span>
                   <span>+91</span>
                 </div>
@@ -419,7 +419,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                     onChange({ phone: cleaned });
                     if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }));
                   }}
-                  className="w-full px-3 py-3 bg-transparent text-white text-sm focus:outline-none placeholder:text-slate-600 font-mono font-bold tracking-wider"
+                  className="w-full px-3 py-3 bg-transparent text-white text-sm focus:outline-none placeholder:text-slate-400 font-mono font-bold tracking-wider"
                 />
               </div>
               {errors.phone ? (
@@ -447,10 +447,10 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                     onChange({ age: e.target.value });
                     if (errors.age) setErrors((prev) => ({ ...prev, age: '' }));
                   }}
-                  className={`w-full px-3 py-3 rounded-xl bg-slate-950 border text-white text-sm text-center focus:outline-none transition-all placeholder:text-slate-600 font-bold ${
+                  className={`w-full px-3 py-3 rounded-xl glass-input text-white text-sm text-center focus:outline-none placeholder:text-slate-400 font-bold ${
                     errors.age
                       ? 'border-rose-500 ring-2 ring-rose-500/30'
-                      : 'border-slate-800 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
+                      : ''
                   }`}
                 />
               </div>
@@ -465,10 +465,10 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                       onChange({ age: qAge });
                       if (errors.age) setErrors((prev) => ({ ...prev, age: '' }));
                     }}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${
                       formData.age === qAge
-                        ? 'bg-amber-400 text-slate-950 font-black'
-                        : 'bg-slate-900 text-slate-400 hover:text-white'
+                        ? 'bg-amber-400 text-slate-950 font-black shadow-sm'
+                        : 'glass-pill text-slate-300 hover:text-white'
                     }`}
                   >
                     {qAge}
@@ -541,8 +541,8 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                       onClick={() => onChange({ battingStyle: style })}
                       className={`py-3 px-3 rounded-xl border text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
                         isSelected
-                          ? 'border-amber-400 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 shadow-[0_0_15px_rgba(245,158,11,0.35)] scale-[1.02]'
-                          : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 hover:text-white'
+                          ? 'border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.4)] scale-[1.02]'
+                          : 'glass-pill text-slate-200 hover:bg-white/[0.12] hover:text-white'
                       }`}
                     >
                       <Swords className="w-3.5 h-3.5" />
@@ -571,8 +571,8 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                           onClick={() => onChange({ bowlingStyle: style })}
                           className={`py-2.5 px-2 rounded-xl border text-[11px] font-black text-center transition-all ${
                             isSelected
-                              ? 'border-emerald-400 bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-[0_0_15px_rgba(16,232,123,0.35)] scale-[1.02]'
-                              : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 hover:text-white'
+                              ? 'border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 shadow-[0_0_20px_rgba(16,232,123,0.4)] scale-[1.02]'
+                              : 'glass-pill text-slate-200 hover:bg-white/[0.12] hover:text-white'
                           }`}
                         >
                           {style}
@@ -612,7 +612,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                   type="button"
                   key={tag}
                   onClick={() => addAchievementTag(tag)}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-cyan-400/50 text-slate-300 hover:text-cyan-300 text-[11px] font-medium transition-all active:scale-95"
+                  className="px-3 py-1.5 rounded-xl glass-pill hover:bg-white/[0.12] hover:border-cyan-400/50 text-slate-200 hover:text-cyan-200 text-[11px] font-semibold transition-all active:scale-95"
                 >
                   + {tag}
                 </button>
@@ -627,7 +627,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
               placeholder="e.g. Highest score 92* off 44 balls. 5-wicket haul (5/18) in District Championship. Opening bowler for local club."
               value={formData.stats}
               onChange={(e) => onChange({ stats: e.target.value })}
-              className="w-full p-4 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 placeholder:text-slate-600 transition-all leading-relaxed"
+              className="w-full p-4 rounded-2xl glass-input text-white text-sm focus:outline-none placeholder:text-slate-400 transition-all leading-relaxed"
             />
             <div className="flex justify-between items-center text-[10px] text-slate-500 mt-1 px-1">
               <span>Teams & franchises review these stats during the auction bidding</span>
@@ -637,10 +637,10 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
         </div>
 
       {/* SECTION 4: Final Payment & Instant Pass Issuance */}
-      <div className="relative rounded-3xl bg-[#0c1222] border border-slate-800 shadow-2xl p-5 sm:p-7">
+      <div className="relative rounded-3xl glass-card p-5 sm:p-7">
         
         {/* Header row with Badge and Pass Type */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-5 mb-5 border-b border-slate-800/80">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-5 mb-5 border-b border-white/10">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
               <span
@@ -665,7 +665,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
           </div>
 
           {/* Fee Callout Box */}
-          <div className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-slate-950 border border-slate-800 text-center sm:text-right shrink-0">
+          <div className="w-full sm:w-auto px-5 py-3 rounded-2xl glass-surface text-center sm:text-right shrink-0">
             <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
               Registration Fee
             </span>
@@ -680,7 +680,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
         </div>
 
         {/* TOURNAMENT RULES & TERMS & CONDITIONS (नियम व शर्तें) */}
-        <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800/90 shadow-inner">
+        <div className="mb-6 p-4 sm:p-5 rounded-2xl glass-surface">
           <div className="flex items-center justify-between mb-3.5">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
@@ -706,7 +706,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
 
           <div className="space-y-2.5 text-xs">
             {/* Rule 1 */}
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
               <div className="w-6 h-6 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
                 <ShieldAlert className="w-3.5 h-3.5" />
               </div>
@@ -717,7 +717,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
             </div>
 
             {/* Rule 2 */}
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
               <div className="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
                 <AlertTriangle className="w-3.5 h-3.5" />
               </div>
@@ -728,7 +728,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
             </div>
 
             {/* Rule 3 */}
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
               <div className="w-6 h-6 rounded-lg bg-cyan-500/15 text-cyan-400 flex items-center justify-center shrink-0 mt-0.5">
                 <Camera className="w-3.5 h-3.5" />
               </div>
@@ -796,13 +796,13 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
             </button>
 
             {/* Supported Payment Gateways / UPI Bar */}
-            <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-300">
-              <span className="font-bold text-amber-400">Supported:</span>
-              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200 font-mono">Google Pay</span>
-              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200 font-mono">PhonePe</span>
-              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200 font-mono">Paytm</span>
-              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200 font-mono">BHIM / UPI</span>
-              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200 font-mono">Cards / NetBanking</span>
+            <div className="p-3 rounded-2xl glass-surface flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-200">
+              <span className="font-bold text-amber-300">Supported:</span>
+              <span className="px-2.5 py-0.5 rounded-lg glass-pill text-slate-100 font-mono">Google Pay</span>
+              <span className="px-2.5 py-0.5 rounded-lg glass-pill text-slate-100 font-mono">PhonePe</span>
+              <span className="px-2.5 py-0.5 rounded-lg glass-pill text-slate-100 font-mono">Paytm</span>
+              <span className="px-2.5 py-0.5 rounded-lg glass-pill text-slate-100 font-mono">BHIM / UPI</span>
+              <span className="px-2.5 py-0.5 rounded-lg glass-pill text-slate-100 font-mono">Cards / NetBanking</span>
             </div>
           </div>
         )}
