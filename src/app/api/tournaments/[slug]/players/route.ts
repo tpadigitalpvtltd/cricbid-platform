@@ -27,11 +27,10 @@ export async function GET(
       );
     }
 
-    // Auto-reconcile captured Razorpay payments with throttling (at most once every 45s per tournament)
-    // to prevent serverless concurrency race conditions and Razorpay rate limits
+    // Auto-reconcile captured Razorpay payments at most once every 5 minutes per tournament (keeps Firestore reads near ₹0)
     const now = Date.now();
     const lastTime = lastReconcileTimeBySlug.get(slug.toLowerCase()) || 0;
-    if (now - lastTime > 45000) {
+    if (now - lastTime > 300000) {
       lastReconcileTimeBySlug.set(slug.toLowerCase(), now);
       await reconcileMissingTournamentPayments(slug).catch(() => 0);
     }

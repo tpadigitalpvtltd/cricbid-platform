@@ -7,7 +7,7 @@ declare global {
   var __CRICBID_FS_CACHE__: Record<string, { data: any[]; ts: number }> | undefined;
 }
 
-const COLLECTION_CACHE_TTL_MS = 15_000; // 15s cache for tournaments/players to keep Firestore reads low
+const COLLECTION_CACHE_TTL_MS = 60_000; // 60s cache for tournaments/players (invalidated immediately on any write)
 const REALTIME_NO_CACHE_TABLES = new Set([
   'auction_rooms',
   'auction_bids',
@@ -51,7 +51,12 @@ function getFirebaseCredentials(): {
 }
 
 export function isFirestoreConfigured(): boolean {
-  return Boolean(getFirebaseCredentials());
+  return Boolean(
+    getFirebaseCredentials() ||
+      process.env.K_SERVICE ||
+      process.env.FIREBASE_CONFIG ||
+      process.env.GOOGLE_CLOUD_PROJECT
+  );
 }
 
 export function getFirestoreDb(): Firestore | null {
@@ -60,16 +65,20 @@ export function getFirestoreDb(): Firestore | null {
   }
 
   const creds = getFirebaseCredentials();
-  if (!creds) {
+  const isGoogleCloudRuntime = Boolean(
+    process.env.K_SERVICE || process.env.FIREBASE_CONFIG || process.env.GOOGLE_CLOUD_PROJECT
+  );
+
+  if (!creds && !isGoogleCloudRuntime) {
     return null;
   }
 
   try {
     let app = globalThis.__CRICBID_FIREBASE_APP__ || getApps()[0];
     if (!app) {
-      app = initializeApp({
-        credential: cert(creds),
-      });
+      app = creds
+        ? initializeApp({ credential: cert(creds) })
+        : initializeApp(); // Native Application Default Credentials on Firebase App Hosting / Cloud Run
     }
     globalThis.__CRICBID_FIREBASE_APP__ = app;
     const db = getFirestore(app);

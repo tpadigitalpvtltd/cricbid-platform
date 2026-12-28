@@ -49,12 +49,6 @@ export const LiveCounterWidget: React.FC<LiveCounterWidgetProps> = ({
 
   useEffect(() => {
     fetchLiveCount();
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && !document.hidden) {
-        fetchLiveCount();
-      }
-    }, 30000);
-    return () => clearInterval(interval);
   }, [tournamentSlug]);
 
   return (

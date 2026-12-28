@@ -1,0 +1,31 @@
+# Google Firebase App Hosting configuration (Free-Tier Optimized for ₹0 running cost)
+runConfig:
+  minInstances: 0
+  maxInstances: 3
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 512
+
+env:
+  - variable: NEXT_PUBLIC_RAZORPAY_KEY_ID
+    value: rzp_live_TlrysnDtv6awCC
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: RAZORPAY_KEY_ID
+    value: rzp_live_TlrysnDtv6awCC
+    availability:
+      - RUNTIME
+  - variable: NEXT_PUBLIC_ADMIN_PIN
+    value: Shoaib@55
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: GOOGLE_SHEET_SCRIPT_URL
+    value: https://script.google.com/macros/s/AKfycbzLUMKCXZlwJH972TR45nfiXOYwEfIZoMsEHQWsSftcg0JSKHZRXegh_0iUgXMnpzDG7A/exec
+    availability:
+      - RUNTIME
+  - variable: FIREBASE_PROJECT_ID
+    value: cricbid-d67c0
+    availability:
+      - RUNTIME
