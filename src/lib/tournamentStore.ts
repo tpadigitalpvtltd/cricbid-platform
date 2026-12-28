@@ -280,24 +280,18 @@ export async function getTournamentBySlugAsync(slug: string): Promise<Tournament
   }
 
   try {
+    // 1 single doc read (instead of scanning all 122+ players on every tournament lookup!)
     const tQuery = supabase
       .from('tournaments')
       .select('id, slug, title, tagline, city, venue, banner_url, registration_deadline, auction_date, is_paid, entry_fee, organizer_name, organizer_contact, registered_count, created_at')
       .ilike('slug', cleanSlug)
       .maybeSingle();
 
-    const pQuery = supabase
-      .from('players')
-      .select('tournament_slug')
-      .ilike('tournament_slug', cleanSlug)
-      .neq('payment_status', 'PENDING_PAYMENT');
-
-    const [tRes, pRes] = await withTimeout(Promise.all([tQuery, pQuery]), 8000);
+    const tRes = await withTimeout(tQuery, 8000);
 
     if (tRes && !tRes.error && tRes.data) {
       const model = mapDbTournamentToModel(tRes.data);
-      const playerCount = Array.isArray(pRes?.data) ? pRes.data.length : 0;
-      model.registeredCount = Math.max(Number(tRes.data.registered_count) || 0, playerCount);
+      model.registeredCount = Number(tRes.data.registered_count) || 0;
       if (!model.bannerUrl || model.bannerUrl.startsWith('data:image/')) {
         model.bannerUrl = `/api/tournament-banner/${encodeURIComponent(model.slug)}`;
       }
