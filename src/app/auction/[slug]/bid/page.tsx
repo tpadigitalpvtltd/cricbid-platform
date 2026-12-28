@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { FullAuctionState, TournamentTeam } from '@/lib/auctionTypes';
 import { realtimeClient as supabase } from '@/lib/realtimeClient';
+import { CricBidLoader } from '@/components/CricBidLoader';
 
 function getInitials(name: string): string {
   if (!name) return 'PL';
@@ -434,6 +435,15 @@ export default function MobileBiddingPage() {
       )
     : [];
   const myTotalSpent = mySquad.reduce((sum, sp) => sum + (sp.soldPrice || 0), 0);
+
+  if (loading && !state) {
+    return (
+      <CricBidLoader
+        message="Syncing Owner Portal..."
+        subtext="Loading live purse balance, Max Bid & auction stage"
+      />
+    );
+  }
 
   // LOGIN SCREEN
   if (!currentTeam) {

@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { PlayerFormData, RegistrationSubmission, Tournament } from '@/lib/types';
 import { Navbar } from '@/components/Navbar';
+import { CricBidLoader } from '@/components/CricBidLoader';
 import { RegistrationForm } from '@/components/RegistrationForm';
 import { PlayerPreviewCard } from '@/components/PlayerPreviewCard';
 import { SuccessModal } from '@/components/SuccessModal';
@@ -424,12 +425,10 @@ export default function TournamentRegistrationPage() {
 
   if (loadingTournament) {
     return (
-      <div className="min-h-screen stadium-bg flex flex-col items-center justify-center text-white">
-        <div className="w-8 h-8 border-3 border-amber-400 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <p className="text-xs uppercase font-bold tracking-wider text-slate-400">
-          Loading CricBid Tournament Details...
-        </p>
-      </div>
+      <CricBidLoader
+        message="Loading Tournament..."
+        subtext="Fetching official registration portal & player pool"
+      />
     );
   }
 

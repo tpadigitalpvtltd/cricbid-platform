@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Navbar } from '@/components/Navbar';
+import { CricBidLoader } from '@/components/CricBidLoader';
 import { Tournament } from '@/lib/types';
 import {
   Trophy,
@@ -67,6 +68,15 @@ export default function HomePage() {
   });
 
   const totalRegistered = tournaments.reduce((acc, t) => acc + (t.registeredCount || 0), 0);
+
+  if (loading) {
+    return (
+      <CricBidLoader
+        message="Loading Tournaments..."
+        subtext="Fetching live cricket leagues & player drafts"
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen stadium-bg flex flex-col text-slate-100 selection:bg-amber-400 selection:text-slate-950">

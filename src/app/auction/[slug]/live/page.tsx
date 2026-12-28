@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { FullAuctionState } from '@/lib/auctionTypes';
 import { realtimeClient as supabase } from '@/lib/realtimeClient';
+import { CricBidLoader } from '@/components/CricBidLoader';
 
 function getInitials(name: string): string {
   if (!name) return 'PL';
@@ -267,12 +268,10 @@ export default function MobileSpectatorLivePage() {
 
   if (loading && !state) {
     return (
-      <div className="min-h-screen bg-[#070b16] text-white flex flex-col items-center justify-center p-4">
-        <div className="w-10 h-10 border-3 border-amber-400 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <p className="text-xs text-slate-400 uppercase font-black tracking-widest">
-          Joining Live Spectator Stream...
-        </p>
-      </div>
+      <CricBidLoader
+        message="Joining Live Auction..."
+        subtext="Loading live bidding stage & team standings"
+      />
     );
   }
 

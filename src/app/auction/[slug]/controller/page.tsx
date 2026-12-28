@@ -45,6 +45,7 @@ import {
 import { FullAuctionState, TournamentTeam, PlayerAuctionStatus, SoldRecord } from '@/lib/auctionTypes';
 import { PlayingRole, BattingStyle, BowlingStyle } from '@/lib/types';
 import { realtimeClient as supabase } from '@/lib/realtimeClient';
+import { CricBidLoader } from '@/components/CricBidLoader';
 import { compressImage } from '@/lib/utils';
 
 function getInitials(name: string): string {
@@ -2535,6 +2536,15 @@ export default function AuctioneerControllerPage() {
   const spentPursePool = totalPursePool - remainingPursePool;
   const allTeamsFull = teams.length > 0 && teams.every((t) => t.boughtPlayersCount >= t.maxPlayers);
   const isAuctionCompleted = room.status === 'COMPLETED' || allTeamsFull;
+
+  if (isAuthenticated && loading && !state) {
+    return (
+      <CricBidLoader
+        message="Loading Auctioneer Desk..."
+        subtext="Syncing player pool, franchises & live stage"
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#070b16] text-white flex flex-col font-sans relative">

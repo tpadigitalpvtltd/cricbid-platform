@@ -28,6 +28,7 @@ import {
 import { FullAuctionState, TournamentTeam } from '@/lib/auctionTypes';
 import { auctionAudio } from '@/lib/audioSynthesizer';
 import { realtimeClient as supabase } from '@/lib/realtimeClient';
+import { CricBidLoader } from '@/components/CricBidLoader';
 
 function getInitials(name: string): string {
   if (!name) return 'PL';
@@ -501,13 +502,10 @@ export default function ProjectorAuctionPage() {
 
   if (loading && !state) {
     return (
-      <div className="min-h-screen bg-[#040714] text-white flex flex-col items-center justify-center p-6 font-sans">
-        <div className="w-16 h-16 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mb-4 shadow-[0_0_30px_rgba(245,158,11,0.5)]"></div>
-        <h2 className="text-xl font-black uppercase tracking-widest text-amber-400">
-          Connecting to CricBid Live 4K Projector Arena...
-        </h2>
-        <p className="text-xs text-slate-400 mt-2 font-mono">Initializing Broadcast VFX Engine</p>
-      </div>
+      <CricBidLoader
+        message="Connecting Live 4K Projector..."
+        subtext="Syncing real-time auction stage & franchise purses"
+      />
     );
   }
 
