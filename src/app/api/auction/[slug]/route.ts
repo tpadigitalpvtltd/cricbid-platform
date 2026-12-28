@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getFullAuctionState } from '@/lib/auctionStore';
+import { verifyAdminSession } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -94,18 +95,30 @@ export async function GET(
       };
     }
 
+    const isAdminAuthed = verifyAdminSession(request);
+
     if (Array.isArray(state.teams)) {
-      state.teams = state.teams.map((t) => ({
-        ...t,
-        logoUrl: t.logoUrl || optimizeTeamLogo(t),
-      }));
+      state.teams = state.teams.map((t) => {
+        const sanitized: any = {
+          ...t,
+          logoUrl: t.logoUrl || optimizeTeamLogo(t),
+        };
+        if (!isAdminAuthed) {
+          delete sanitized.secretPin;
+        }
+        return sanitized;
+      });
     }
 
     if (state.currentBiddingTeam) {
-      state.currentBiddingTeam = {
+      const sanitizedBidder: any = {
         ...state.currentBiddingTeam,
         logoUrl: state.currentBiddingTeam.logoUrl || optimizeTeamLogo(state.currentBiddingTeam),
       };
+      if (!isAdminAuthed) {
+        delete sanitizedBidder.secretPin;
+      }
+      state.currentBiddingTeam = sanitizedBidder;
     }
 
     if (Array.isArray(state.recentBids)) {
@@ -119,10 +132,14 @@ export async function GET(
       state.soldHistory = state.soldHistory.map((sh) => ({
         ...sh,
         team: sh.team
-          ? {
-              ...sh.team,
-              logoUrl: optimizeTeamLogo(sh.team),
-            }
+          ? (() => {
+              const st: any = {
+                ...sh.team,
+                logoUrl: optimizeTeamLogo(sh.team),
+              };
+              if (!isAdminAuthed) delete st.secretPin;
+              return st;
+            })()
           : sh.team,
         player: sh.player
           ? {

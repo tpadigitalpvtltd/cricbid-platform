@@ -1,0 +1,114 @@
+rules_version = '2';
+
+// ============================================================================
+// CricBid Cricket Auction & Player Registration Platform
+// Cloud Firestore Security Rules — Zero-Trust Default-Deny Fortress
+// ============================================================================
+//
+// ARCHITECTURE & ACCESS MODEL:
+// - This Next.js 14 application (deployed on Netlify) performs ALL Firestore
+//   reads and writes EXCLUSIVELY server-side via Next.js API routes using the
+//   Firebase Admin SDK (`firebase-admin`) with service account credentials.
+// - The Firebase Admin SDK bypasses client-side Firestore Security Rules by
+//   design.
+// - The browser frontend NEVER connects to Cloud Firestore directly (no client
+//   Firebase SDK is installed or initialized).
+// - Therefore, ALL direct client access (unauthenticated OR authenticated via
+//   any Firebase Client SDK / REST API with client tokens) MUST be denied for
+//   every collection, document, and subcollection.
+//
+// ============================================================================
+// Assumed Data Model (Server-Managed via firebase-admin ONLY)
+// ============================================================================
+//
+// 1. Collection: tournaments
+//    Document ID: {tournamentId}
+//    Contains: id, slug, title, tagline, city, venue, bannerUrl,
+//      registrationDeadline, auctionDate, googleSheetUrl, isPaid, entryFee,
+//      razorpayKeyId, razorpayKeySecret (SECRET), organizerName,
+//      organizerContact (PII), registeredCount, featured, createdAt.
+//    Client Access: NONE (contains payment secrets and organizer PII).
+//
+// 2. Collection: players
+//    Document ID: {registrationId}
+//    Contains: registrationId, tournamentSlug, tournamentTitle, fullName,
+//      phone (PII), age, role, battingStyle, bowlingStyle, stats, photoUrl,
+//      timestamp, paymentId, orderId, paymentStatus, amount.
+//    Client Access: NONE (contains player PII and payment metadata).
+//
+// 3. Collection: tournament_teams
+//    Document ID: {teamId}
+//    Contains: id, tournamentId, tournamentSlug, name, shortName, logoUrl,
+//      color, totalPurse, remainingPurse, secretPin (SECRET), maxPlayers,
+//      boughtPlayersCount, createdAt.
+//    Client Access: NONE (contains team authentication secretPin).
+//
+// 4. Collection: auction_rooms
+//    Document ID: {roomId}
+//    Contains: id, tournamentId, tournamentSlug, status, currentPlayerId,
+//      currentBid, currentBiddingTeamId, timerSeconds, timerRunning,
+//      timerExpiresAt, basePrice, bidIncrement, lastAction,
+//      lastActionTimestamp, updatedAt.
+//    Client Access: NONE (authoritative server-side auction state).
+//
+// 5. Collection: auction_players
+//    Document ID: {auctionPlayerId}
+//    Contains: playerId, tournamentSlug, status, basePrice, soldPrice,
+//      soldToTeamId, soldToTeamName, soldToTeamLogo, updatedAt.
+//    Client Access: NONE (authoritative server-side player auction state).
+//
+// 6. Collection: auction_bids
+//    Document ID: {bidId}
+//    Contains: id, auctionId, tournamentSlug, playerId, teamId, teamName,
+//      teamShortName, teamLogoUrl, amount, createdAt.
+//    Client Access: NONE (authoritative immutable server-side bid ledger).
+//
+// 7. Collection: auction_snapshots
+//    Document ID: {tournamentSlug}
+//    Contains: Denormalized full auction state snapshots for fast server-side
+//      API reads (room, teams, current player, bids, sold history, queue).
+//    Client Access: NONE (server-side cache; may include internal state).
+//
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Explicit Zero-Trust deny rules for all server-managed collections
+    // (including any nested subcollections).
+    match /tournaments/{docId=**} {
+      allow read, write: if false;
+    }
+
+    match /players/{docId=**} {
+      allow read, write: if false;
+    }
+
+    match /tournament_teams/{docId=**} {
+      allow read, write: if false;
+    }
+
+    match /auction_rooms/{docId=**} {
+      allow read, write: if false;
+    }
+
+    match /auction_players/{docId=**} {
+      allow read, write: if false;
+    }
+
+    match /auction_bids/{docId=**} {
+      allow read, write: if false;
+    }
+
+    match /auction_snapshots/{docId=**} {
+      allow read, write: if false;
+    }
+
+    // Global Catch-All Default-Deny Fortress:
+    // Explicitly denies all direct client reads and writes to every document
+    // and subcollection in the entire Firestore database.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

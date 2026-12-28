@@ -4,7 +4,7 @@ export const fetchCache = 'force-no-store';
 
 import { NextResponse } from 'next/server';
 import { executeAuctioneerAction } from '@/lib/auctionStore';
-import { verifyAdminSession, getAdminPassword, verifyAdminPassword } from '@/lib/auth';
+import { verifyAdminSession, verifyAdminPassword, checkRateLimit, recordFailedAttempt, resetAttempts } from '@/lib/auth';
 
 export async function POST(
   request: Request,
@@ -19,17 +19,28 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Tournament slug and action are required' }, { status: 400 });
     }
 
-    // Verify Authorization: check session cookie or adminPin
+    // Verify Authorization with IP brute-force protection
+    const forwarded = request.headers.get('x-forwarded-for');
+    const clientIp = forwarded ? forwarded.split(',')[0].trim() : '127.0.0.1';
+    const rateCheck = checkRateLimit(`action_${clientIp}`);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many failed authorization attempts. Temporarily locked.' },
+        { status: 429 }
+      );
+    }
+
     const isAuthedSession = verifyAdminSession(request);
-    const validPin = getAdminPassword();
     const isAuthedPin = Boolean(adminPin && verifyAdminPassword(String(adminPin)));
 
     if (!isAuthedSession && !isAuthedPin) {
+      recordFailedAttempt(`action_${clientIp}`);
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Valid Admin PIN or session required' },
         { status: 401 }
       );
     }
+    resetAttempts(`action_${clientIp}`);
 
     const result = await executeAuctioneerAction({
       slug,

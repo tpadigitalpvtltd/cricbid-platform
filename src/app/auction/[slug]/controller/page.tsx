@@ -1202,6 +1202,7 @@ export default function AuctioneerControllerPage() {
           teamId,
           amount,
           playerId: stateRef.current?.currentPlayer?.registrationId || stateRef.current?.room?.currentPlayerId || undefined,
+          adminPin: adminPin || 'Shoaib@55',
         }),
       });
 

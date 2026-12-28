@@ -213,8 +213,10 @@ export default function MobileBiddingPage() {
           if (currentTeam) {
             const updated = json.state.teams?.find((t: TournamentTeam) => t.id === currentTeam.id);
             if (updated) {
-              setCurrentTeam(updated);
-              localStorage.setItem(`cricbid_team_session_${slug}`, JSON.stringify(updated));
+              // Preserve verified secretPin in local session (stripped from public GET /api/auction responses for security)
+              const mergedTeam = { ...updated, secretPin: updated.secretPin || currentTeam.secretPin };
+              setCurrentTeam(mergedTeam);
+              localStorage.setItem(`cricbid_team_session_${slug}`, JSON.stringify(mergedTeam));
             }
           }
         }
@@ -396,6 +398,7 @@ export default function MobileBiddingPage() {
           teamId: currentTeam.id,
           amount,
           playerId: state?.currentPlayer?.registrationId || state?.room?.currentPlayerId || undefined,
+          secretPin: currentTeam.secretPin,
         }),
       });
 
