@@ -48,7 +48,14 @@ const INITIAL_FORM_STATE: PlayerFormData = {
 export default function TournamentRegistrationPage() {
   const params = useParams();
   const router = useRouter();
-  const slug = (params?.slug as string) || '';
+  const rawSlug = (params?.slug as string) || '';
+  const slug = (() => {
+    try {
+      return decodeURIComponent(rawSlug).replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, '-').trim();
+    } catch {
+      return rawSlug.replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, '-').trim();
+    }
+  })();
 
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [loadingTournament, setLoadingTournament] = useState(true);
