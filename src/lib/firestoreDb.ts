@@ -401,7 +401,8 @@ class FirestoreQueryBuilder implements PromiseLike<QueryResult> {
           )
         : null;
 
-      const cacheKey = `${this.table}:tslug:${slugVal}:${projectionFields ? 'light' : 'full'}`;
+      const projKey = projectionFields ? [...projectionFields].sort().join(',') : 'full';
+      const cacheKey = `${this.table}:tslug:${slugVal}:${projKey}`;
       const cacheStore = getCacheStore();
       const cached = cacheStore[cacheKey];
       if (
@@ -452,7 +453,8 @@ class FirestoreQueryBuilder implements PromiseLike<QueryResult> {
         )
       : null;
 
-    const fullCacheKey = `${this.table}:${projectionFields ? 'light' : 'full'}`;
+    const fullProjKey = projectionFields ? [...projectionFields].sort().join(',') : 'full';
+    const fullCacheKey = `${this.table}:${fullProjKey}`;
     const cacheStore = getCacheStore();
     const cached = cacheStore[fullCacheKey];
     if (
