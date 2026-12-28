@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getFullAuctionState } from '@/lib/auctionStore';
-import { verifyAdminSession } from '@/lib/auth';
+import { verifyAdminSession, verifyAdminPassword } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -95,7 +95,8 @@ export async function GET(
       };
     }
 
-    const isAdminAuthed = verifyAdminSession(request);
+    const headerPin = request.headers.get('x-admin-pin') || '';
+    const isAdminAuthed = verifyAdminSession(request) || Boolean(headerPin && verifyAdminPassword(headerPin));
 
     if (Array.isArray(state.teams)) {
       state.teams = state.teams.map((t) => {

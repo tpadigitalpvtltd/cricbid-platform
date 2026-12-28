@@ -623,7 +623,10 @@ export default function AuctioneerControllerPage() {
     }
     isFetchingStateRef.current = true;
     try {
-      const res = await fetch(`/api/auction/${slug}?t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch(`/api/auction/${slug}?t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: adminPin ? { 'x-admin-pin': adminPin } : undefined,
+      });
       if (res.status === 503 || res.status === 504) {
         serverOfflineUntilRef.current = Date.now() + 45000;
         if (!stateRef.current) {

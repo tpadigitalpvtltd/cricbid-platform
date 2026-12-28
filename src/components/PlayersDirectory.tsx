@@ -39,14 +39,15 @@ export const PlayersDirectory: React.FC<PlayersDirectoryProps> = ({
   const [roleFilter, setRoleFilter] = useState<string>('All');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  const filteredPlayers = players.filter((p) => {
+  const filteredPlayers = (players || []).filter((p) => {
+    const q = (search || '').toLowerCase();
     const matchesSearch =
-      p.fullName.toLowerCase().includes(search.toLowerCase()) ||
-      p.role.toLowerCase().includes(search.toLowerCase()) ||
-      (p.stats && p.stats.toLowerCase().includes(search.toLowerCase()));
+      String(p?.fullName || '').toLowerCase().includes(q) ||
+      String(p?.role || '').toLowerCase().includes(q) ||
+      (p?.stats ? String(p.stats).toLowerCase().includes(q) : false);
 
     if (!matchesSearch) return false;
-    if (roleFilter !== 'All' && p.role !== roleFilter) return false;
+    if (roleFilter !== 'All' && p?.role !== roleFilter) return false;
     return true;
   });
 

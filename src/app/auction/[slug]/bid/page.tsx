@@ -628,7 +628,7 @@ export default function MobileBiddingPage() {
                   {currentPlayer.role !== 'Pure Batsman' && currentPlayer.bowlingStyle && currentPlayer.bowlingStyle !== 'None' ? ` • ${currentPlayer.bowlingStyle}` : ''}
                 </p>
                 <span className="text-[11px] text-amber-300 font-mono font-bold block mt-0.5">
-                  Base Price: ₹ {room.basePrice.toLocaleString('en-IN')}
+                  Base Price: ₹ {(room?.basePrice || 1000).toLocaleString('en-IN')}
                 </span>
               </div>
             </div>
