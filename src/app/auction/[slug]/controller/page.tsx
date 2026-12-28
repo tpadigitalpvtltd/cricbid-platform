@@ -2658,6 +2658,35 @@ export default function AuctioneerControllerPage() {
             <ExternalLink className="w-3.5 h-3.5" /> 0ms Popup TV
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                typeof window !== 'undefined' &&
+                window.confirm(
+                  'Reset entire auction? All teams will be restored to full purse (0 bought) and all players back to PENDING!'
+                )
+              ) {
+                const cleanSlug = slug.toLowerCase();
+                try {
+                  localStorage.removeItem(`cricbid_sold_lock_${cleanSlug}`);
+                  localStorage.removeItem(`cricbid_live_state_${cleanSlug}`);
+                  localStorage.removeItem(`cricbid_controller_full_${cleanSlug}`);
+                } catch {}
+                clearAutoNextTimers();
+                setLastDecisionMsg(null);
+                executeAction('RESET_AUCTION').then(() => {
+                  showToast('🔄 Auction reset cleanly! Ready for a fresh 0→100% run.', 'success');
+                  fetchState();
+                });
+              }
+            }}
+            className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-bold text-xs flex items-center gap-1.5 transition-colors"
+            title="Reset entire auction (all purses restored & players set to PENDING)"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Reset Auction
+          </button>
+
           {room.status === 'ACTIVE' ? (
             <button
               onClick={() => executeAction('PAUSE')}
@@ -3769,10 +3798,10 @@ export default function AuctioneerControllerPage() {
                                         onClick={() => handleReleasePlayerFromTeam(p, t, record.soldPrice)}
                                         disabled={actionLoading}
                                         className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 hover:border-rose-500/40 text-[10px] font-black uppercase flex items-center gap-1 transition-all"
-                                        title={`Mark ${p.fullName} as UNSOLD and refund ₹${record.soldPrice.toLocaleString('en-IN')} to ${t.name}`}
+                                        title={`Undo sale of ${p.fullName} and refund ₹${record.soldPrice.toLocaleString('en-IN')} to ${t.name}`}
                                       >
                                         <RotateCcw className="w-3 h-3" />
-                                        <span>Unsold</span>
+                                        <span>Undo / Release</span>
                                       </button>
 
                                       <button

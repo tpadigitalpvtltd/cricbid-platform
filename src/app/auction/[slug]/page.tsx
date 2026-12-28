@@ -717,6 +717,24 @@ export default function ProjectorAuctionPage() {
                 {/* Subtle vignette gradient over photo */}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent opacity-90 pointer-events-none" />
 
+                {/* AUCTION COMPLETE OVERLAY BANNER ON LIVE TV PROJECTOR */}
+                {(room.status === 'COMPLETED' || (teams.length > 0 && teams.every((t) => t.boughtPlayersCount >= t.maxPlayers))) && (
+                  <div className="absolute inset-0 z-30 bg-slate-950/90 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center">
+                    <div className="px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-black uppercase tracking-widest mb-3">
+                      Official Result
+                    </div>
+                    <h2 className="text-3xl sm:text-5xl font-black uppercase text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-emerald-300 tracking-tight">
+                      🏆 AUCTION COMPLETE!
+                    </h2>
+                    <p className="text-sm sm:text-lg text-slate-200 mt-2 font-bold">
+                      All {teams.length} Franchises 100% Full • {teams.reduce((s, t) => s + t.boughtPlayersCount, 0)} Players Sold
+                    </p>
+                    <p className="text-xs sm:text-sm text-amber-300 font-mono mt-1">
+                      Total Spend: ₹{teams.reduce((s, t) => s + ((t.totalPurse || 0) - (t.remainingPurse || 0)), 0).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                )}
+
                 {/* Top Badges Floating Over Photo */}
                 <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-20 pointer-events-none">
                   <span className="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-[0_0_20px_rgba(245,158,11,0.5)]">

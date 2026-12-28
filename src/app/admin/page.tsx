@@ -145,9 +145,11 @@ export default function AdminPage() {
         }
       } catch (err) {}
 
-      // Fallback check session storage
+      // Fallback check session/local storage
       if (typeof window !== 'undefined') {
-        const auth = sessionStorage.getItem('cricbid_admin_auth');
+        const auth =
+          sessionStorage.getItem('cricbid_admin_auth') ||
+          localStorage.getItem('cricbid_admin_auth');
         if (auth === 'true') {
           setIsAuthenticated(true);
           fetchTournaments();
@@ -181,6 +183,7 @@ export default function AdminPage() {
       if (res.ok && data.success) {
         if (typeof window !== 'undefined') {
           sessionStorage.setItem('cricbid_admin_auth', 'true');
+          localStorage.setItem('cricbid_admin_auth', 'true');
         }
         setIsAuthenticated(true);
         setPasswordError('');
@@ -203,6 +206,7 @@ export default function AdminPage() {
 
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('cricbid_admin_auth');
+      localStorage.removeItem('cricbid_admin_auth');
     }
     setIsAuthenticated(false);
   };
