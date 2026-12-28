@@ -824,7 +824,12 @@ export default function ProjectorAuctionPage() {
                 </div>
 
                 {/* Achievement Quote */}
-                {currentPlayer.stats && currentPlayer.stats !== 'No previous achievements provided' && (
+                {currentPlayer.stats &&
+                  currentPlayer.stats !== 'No previous achievements provided' &&
+                  !currentPlayer.stats.toLowerCase().includes('auto-reconciled') &&
+                  !currentPlayer.stats.toLowerCase().includes('razorpay gateway') &&
+                  !currentPlayer.stats.toLowerCase().includes('draft pending') &&
+                  currentPlayer.stats.trim().toLowerCase() !== 'added by admin' && (
                   <div className="bg-slate-950/80 rounded-2xl p-4 border border-slate-800 text-xs sm:text-sm text-slate-300 italic">
                     &ldquo;{currentPlayer.stats}&rdquo;
                   </div>

@@ -18,7 +18,15 @@ export async function GET(request: Request) {
       );
     }
 
-    const players = await getAllPlayersAsync();
+    const rawPlayers = await getAllPlayersAsync();
+    // Convert heavy inline base64 photos to lightweight CDN-cached URLs so response stays <50KB (under Netlify 6MB limit)
+    const players = rawPlayers.map((p) => ({
+      ...p,
+      photoUrl:
+        p.photoUrl && p.photoUrl.startsWith('data:image/')
+          ? `/api/player-photo/${encodeURIComponent(p.registrationId)}`
+          : p.photoUrl || `/api/player-photo/${encodeURIComponent(p.registrationId)}`,
+    }));
     return NextResponse.json({ success: true, count: players.length, players });
   } catch (error: any) {
     return NextResponse.json(

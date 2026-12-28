@@ -501,19 +501,22 @@ export default function MobileBiddingPage() {
   }
 
   // Calculate Next Bid Amount & Strict Max Bid (Minimum Reserve Rule)
+  // Always prefer live state.teams over stale localStorage session so purse never flashes old ₹1,00,000 / 0!
+  const liveTeam = (teams || []).find((t) => t.id === currentTeam.id) || currentTeam;
+  const isStateSynced = Boolean(state && state.teams && state.teams.length > 0);
   const basePrice = room.basePrice || 1000;
   const currentBid = room.currentBid || basePrice;
-  const bidStep = Math.max(100, room.bidIncrement || 500);
+  const bidStep = Math.max(100, room.bidIncrement || 1000);
   const nextMinBid = room.currentBiddingTeamId ? currentBid + bidStep : basePrice;
 
-  const boughtCount = Math.max(currentTeam.boughtPlayersCount || 0, mySquad.length);
-  const isSquadFull = boughtCount >= currentTeam.maxPlayers;
-  const remainingSlotsAfterThis = Math.max(0, currentTeam.maxPlayers - boughtCount - 1);
+  const boughtCount = Math.max(liveTeam.boughtPlayersCount || 0, mySquad.length);
+  const isSquadFull = boughtCount >= liveTeam.maxPlayers;
+  const remainingSlotsAfterThis = Math.max(0, liveTeam.maxPlayers - boughtCount - 1);
   const minReserveRequired = remainingSlotsAfterThis * basePrice;
-  const maxAllowedBid = isSquadFull ? 0 : Math.max(0, currentTeam.remainingPurse - minReserveRequired);
+  const maxAllowedBid = isSquadFull ? 0 : Math.max(0, liveTeam.remainingPurse - minReserveRequired);
 
-  const isLeadingBidder = currentBiddingTeam?.id === currentTeam.id;
-  const hasEnoughPurse = nextMinBid <= maxAllowedBid && currentTeam.remainingPurse >= nextMinBid;
+  const isLeadingBidder = currentBiddingTeam?.id === liveTeam.id;
+  const hasEnoughPurse = nextMinBid <= maxAllowedBid && liveTeam.remainingPurse >= nextMinBid;
   const isAuctionActive = room.status === 'ACTIVE';
 
   return (
@@ -536,7 +539,7 @@ export default function MobileBiddingPage() {
             </h2>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="text-[10px] text-slate-400 font-mono">
-                Squad: <strong className="text-emerald-400">{mySquad.length}</strong>/{currentTeam.maxPlayers}
+                Squad: <strong className="text-emerald-400">{isStateSynced ? boughtCount : '...'}</strong>/{liveTeam.maxPlayers}
               </span>
               <button
                 type="button"
@@ -544,7 +547,7 @@ export default function MobileBiddingPage() {
                 className="px-1.5 py-0.5 rounded bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 font-black text-[9px] uppercase border border-amber-400/30 flex items-center gap-1 shadow-sm"
               >
                 <Users className="w-2.5 h-2.5" />
-                <span>Squad ({mySquad.length})</span>
+                <span>Squad ({isStateSynced ? boughtCount : '...'})</span>
               </button>
             </div>
           </div>
@@ -557,10 +560,10 @@ export default function MobileBiddingPage() {
               PURSE BALANCE
             </span>
             <span className="text-sm sm:text-base font-black text-amber-400 font-mono block leading-tight">
-              ₹ {currentTeam.remainingPurse.toLocaleString('en-IN')}
+              {isStateSynced ? `₹ ${liveTeam.remainingPurse.toLocaleString('en-IN')}` : 'Syncing...'}
             </span>
             <span className="text-[10px] font-bold text-emerald-400 font-mono block">
-              Max Bid: ₹{maxAllowedBid.toLocaleString('en-IN')}
+              {isStateSynced ? `Max Bid: ₹${maxAllowedBid.toLocaleString('en-IN')}` : 'Max Bid: ...'}
             </span>
           </div>
 

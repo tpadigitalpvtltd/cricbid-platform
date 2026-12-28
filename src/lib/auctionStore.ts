@@ -535,7 +535,7 @@ export async function getAuctionRoom(slug: string): Promise<AuctionRoom> {
           timerRunning: Boolean(data.timer_running),
           timerExpiresAt: data.timer_expires_at ? Number(data.timer_expires_at) : null,
           basePrice: Number(data.base_price) || 1000,
-          bidIncrement: Number(data.bid_increment) || 500,
+          bidIncrement: Number(data.bid_increment) || 1000,
           lastAction: data.last_action,
           lastActionTimestamp: dbTimestamp || Date.now(),
           updatedAt: data.updated_at || new Date().toISOString(),
@@ -564,7 +564,7 @@ export async function getAuctionRoom(slug: string): Promise<AuctionRoom> {
     timerSeconds: 10,
     timerRunning: false,
     basePrice: 1000,
-    bidIncrement: 500,
+    bidIncrement: 1000,
     lastAction: 'INIT',
     lastActionTimestamp: Date.now(),
     updatedAt: new Date().toISOString(),
@@ -1149,13 +1149,11 @@ export async function placeAuctionBid(params: {
   secretPin?: string;
   clientSync?: any;
 }): Promise<{ success: boolean; error?: string; state?: FullAuctionState }> {
-  const { slug, teamId, amount, secretPin, clientSync } = params;
+  const { slug, teamId, amount, secretPin } = params;
   const cleanSlug = slug.toLowerCase();
 
-  if (clientSync) {
-    applyClientSyncSnapshot(cleanSlug, clientSync);
-  }
-
+  // NOTE: Never overwrite room.currentBid from clientSync before validating a bid,
+  // otherwise an optimistic client state causes self-rejection (HTTP 400).
   const [room, teams, rawPlayers] = await Promise.all([
     getAuctionRoom(cleanSlug),
     getTournamentTeams(cleanSlug),

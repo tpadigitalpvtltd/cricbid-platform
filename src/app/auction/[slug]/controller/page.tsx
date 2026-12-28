@@ -1115,12 +1115,32 @@ export default function AuctioneerControllerPage() {
     }
 
     const actionDispatchedAt = stateRef.current?.room?.lastActionTimestamp || now;
+    const isNonBlockingStageAction = [
+      'MARK_SOLD',
+      'MARK_UNSOLD',
+      'NEXT_PLAYER',
+      'PREV_PLAYER',
+      'SKIP_PLAYER',
+      'LOAD_PLAYER',
+      'START',
+      'PAUSE',
+      'RESUME',
+      'START_TIMER',
+      'PAUSE_TIMER',
+      'RESET_TIMER',
+    ].includes(action);
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
 
     try {
-      setActionLoading(true);
+      if (!isNonBlockingStageAction) {
+        setActionLoading(true);
+      }
       const res = await fetch(`/api/auction/${slug}/action`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller?.signal,
         body: JSON.stringify({
           action,
           payload,
@@ -1159,25 +1179,28 @@ export default function AuctioneerControllerPage() {
       console.warn('Action network warning (auto-recovering):', e?.message);
       return { success: true };
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       setActionLoading(false);
     }
   };
 
-  // Ultra-Fast Bid Request Dispatcher with in-flight queue serialization
+  // Ultra-Fast Bid Request Dispatcher with in-flight queue serialization (no stale clientSync self-rejection!)
   const dispatchBidRequest = async (teamId: string, amount: number) => {
     if (Date.now() < serverOfflineUntilRef.current) {
       isBidInFlightRef.current = false;
       return;
     }
     isBidInFlightRef.current = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
       const res = await fetch(`/api/auction/${slug}/bid`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller?.signal,
         body: JSON.stringify({
           teamId,
           amount,
-          clientSync: buildClientSyncPayload(stateRef.current),
         }),
       });
 
@@ -1188,7 +1211,12 @@ export default function AuctioneerControllerPage() {
 
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
-        if (json.error && !json.error.includes('must be higher') && !json.error.includes('exceeded')) {
+        if (
+          json.error &&
+          !json.error.includes('must be higher') &&
+          !json.error.includes('Minimum next bid') &&
+          !json.error.includes('exceeded')
+        ) {
           showToast(json.error || 'Unable to place bid', 'error');
         }
       } else if (json.state) {
@@ -1203,6 +1231,7 @@ export default function AuctioneerControllerPage() {
     } catch (e: any) {
       console.warn('Bid dispatch network warning (auto-recovering):', e?.message);
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       isBidInFlightRef.current = false;
       // If a newer bid tap was queued while this request was in-flight, dispatch it immediately!
       if (nextQueuedBidRef.current) {
@@ -1215,6 +1244,10 @@ export default function AuctioneerControllerPage() {
 
   const handlePlaceFloorBid = async (teamId: string, amount: number) => {
     if (!slug || !teamId || !amount) return;
+
+    // Clear any lingering SOLD/UNSOLD banner & timers immediately when bidding starts
+    clearAutoNextTimers();
+    setLastDecisionMsg(null);
 
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       navigator.vibrate(40);
@@ -1267,27 +1300,34 @@ export default function AuctioneerControllerPage() {
     }
   };
 
-  // Instant 1-Tap Direct Team Bidding (Uses configured bidIncrement + strict Max Bid reserve check)
+  // Instant 1-Tap Direct Team Bidding (Reads live stateRef so rapid consecutive taps NEVER collide or drop!)
   const handleDirectTeamBid = async (teamId: string) => {
-    if (!currentPlayer) {
+    const liveState = stateRef.current || state;
+    const livePlayer = liveState?.currentPlayer || currentPlayer;
+    if (!livePlayer) {
       showToast('Please load a player on stage first.', 'error');
       return;
     }
-    const team = teams.find((t) => t.id === teamId);
+    const liveTeams = liveState?.teams || teams;
+    const team = liveTeams.find((t) => t.id === teamId);
     if (!team) return;
 
-    if (currentBiddingTeam?.id === teamId) {
+    const liveRoom = liveState?.room || room;
+    const liveBidder = liveState?.currentBiddingTeam || null;
+    const liveBid = liveRoom.currentBid || 0;
+
+    if (liveBidder?.id === teamId) {
       showToast(`${team.name} is already the leading bidder!`, 'info');
       return;
     }
 
-    const basePrice = state?.currentPlayerState?.basePrice || room.basePrice || 1000;
-    const step = Math.max(100, room.bidIncrement || 1000);
+    const basePrice = liveState?.currentPlayerState?.basePrice || liveRoom.basePrice || 1000;
+    const step = Math.max(100, liveRoom.bidIncrement || 1000);
     let bidAmount: number;
-    if (!currentBiddingTeam || currentBid === 0) {
+    if (!liveBidder || liveBid === 0) {
       bidAmount = basePrice;
     } else {
-      bidAmount = currentBid + step;
+      bidAmount = liveBid + step;
     }
 
     if (team.boughtPlayersCount >= team.maxPlayers) {
@@ -1296,7 +1336,7 @@ export default function AuctioneerControllerPage() {
     }
 
     const remainingSlotsAfterThis = Math.max(0, team.maxPlayers - team.boughtPlayersCount - 1);
-    const minReserve = remainingSlotsAfterThis * (room.basePrice || 1000);
+    const minReserve = remainingSlotsAfterThis * (liveRoom.basePrice || 1000);
     const maxAllowedBid = Math.max(0, team.remainingPurse - minReserve);
 
     if (bidAmount > maxAllowedBid) {
@@ -1314,6 +1354,7 @@ export default function AuctioneerControllerPage() {
   const handleNextPlayerOptimistic = (preferPending: boolean | any = true) => {
     const isPrefer = typeof preferPending === 'boolean' ? preferPending : true;
     clearAutoNextTimers();
+    setLastDecisionMsg(null);
     const activeState = stateRef.current || state;
     const queue = activeState?.playersQueue || playersQueue;
     if (queue.length === 0) return;
@@ -1471,6 +1512,7 @@ export default function AuctioneerControllerPage() {
   // Skip Player to Pool with instant 0ms optimistic transition (Strictly excludes SOLD players!)
   const handleSkipPlayer = async () => {
     clearAutoNextTimers();
+    setLastDecisionMsg(null);
     const activeState = stateRef.current || state;
     const queue = activeState?.playersQueue || playersQueue;
     if (queue.length === 0) return;
@@ -2955,7 +2997,7 @@ export default function AuctioneerControllerPage() {
               <button
                 type="button"
                 onClick={hammerSecondsLeft !== null ? cancelHammerCountdown : startHammerCountdown}
-                disabled={actionLoading || !currentPlayer || autoNextCountdown !== null}
+                disabled={!currentPlayer}
                 className={`w-full py-4 px-4 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95 cursor-pointer ${
                   hammerSecondsLeft !== null
                     ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse border-2 border-amber-300 shadow-[0_0_30px_rgba(244,63,94,0.6)]'
@@ -2981,7 +3023,7 @@ export default function AuctioneerControllerPage() {
             <div className="grid grid-cols-2 gap-3 pt-3">
               <button
                 onClick={handleMarkSold}
-                disabled={actionLoading || !currentBiddingTeam || autoNextCountdown !== null}
+                disabled={!currentBiddingTeam || !currentPlayer}
                 className="py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
                 <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
@@ -2990,7 +3032,7 @@ export default function AuctioneerControllerPage() {
 
               <button
                 onClick={handleMarkUnsold}
-                disabled={actionLoading || !currentPlayer || autoNextCountdown !== null}
+                disabled={!currentPlayer}
                 className="py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
                 <XCircle className="w-5 h-5 stroke-[2.5]" />
@@ -3003,7 +3045,6 @@ export default function AuctioneerControllerPage() {
               <button
                 type="button"
                 onClick={handleUndoSold}
-                disabled={actionLoading}
                 className="py-2.5 px-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-all shadow"
                 title="Undo last sold player (refunds purse and resets to stage)"
               >
@@ -3014,7 +3055,6 @@ export default function AuctioneerControllerPage() {
               <button
                 type="button"
                 onClick={handleSkipPlayer}
-                disabled={actionLoading}
                 className="py-2.5 px-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-all shadow"
                 title="Skip to next player without marking sold or unsold"
               >
