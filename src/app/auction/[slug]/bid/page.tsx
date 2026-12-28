@@ -280,55 +280,9 @@ export default function MobileBiddingPage() {
       };
     }
 
-    let es: EventSource | null = null;
-    if ('EventSource' in window) {
-      try {
-        es = new EventSource(`/api/auction/${slug}/stream`);
-        es.onmessage = (evt) => {
-          try {
-            const data = JSON.parse(evt.data);
-            if (data?.state?.room) applyIncoming(data.state);
-          } catch {}
-        };
-      } catch {}
-    }
-
-    const ntfyTopic = `cricbid_live_${cleanSlug.replace(/[^a-z0-9]/g, '_').slice(0, 48)}`;
-    let ws: WebSocket | null = null;
-    let reconnectTimer: NodeJS.Timeout | null = null;
-    let isUnmounted = false;
-
-    const connectWs = () => {
-      if (isUnmounted || !('WebSocket' in window)) return;
-      try {
-        ws = new WebSocket(`wss://ntfy.sh/${ntfyTopic}/ws`);
-        ws.onmessage = (evt) => {
-          try {
-            const outer = JSON.parse(evt.data);
-            if (outer?.event === 'message' && outer?.message) {
-              const inner = JSON.parse(outer.message);
-              if (inner?.state?.room) applyIncoming(inner.state);
-            }
-          } catch {}
-        };
-        ws.onclose = () => {
-          if (!isUnmounted) reconnectTimer = setTimeout(connectWs, 3000);
-        };
-      } catch {}
-    };
-    connectWs();
-
     return () => {
-      isUnmounted = true;
       window.removeEventListener('storage', onStorage);
       if (bc) bc.close();
-      if (es) es.close();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) {
-        try {
-          ws.close();
-        } catch {}
-      }
     };
   }, [slug, currentTeam?.id]);
 
@@ -546,14 +500,20 @@ export default function MobileBiddingPage() {
     );
   }
 
-  // Calculate Next Bid Amount
-  const currentBid = room.currentBid || room.basePrice || 1000;
-  const bidStep = room.bidIncrement || 500;
-  const nextMinBid = room.currentBiddingTeamId ? currentBid + bidStep : currentBid;
+  // Calculate Next Bid Amount & Strict Max Bid (Minimum Reserve Rule)
+  const basePrice = room.basePrice || 1000;
+  const currentBid = room.currentBid || basePrice;
+  const bidStep = Math.max(100, room.bidIncrement || 500);
+  const nextMinBid = room.currentBiddingTeamId ? currentBid + bidStep : basePrice;
+
+  const boughtCount = Math.max(currentTeam.boughtPlayersCount || 0, mySquad.length);
+  const isSquadFull = boughtCount >= currentTeam.maxPlayers;
+  const remainingSlotsAfterThis = Math.max(0, currentTeam.maxPlayers - boughtCount - 1);
+  const minReserveRequired = remainingSlotsAfterThis * basePrice;
+  const maxAllowedBid = isSquadFull ? 0 : Math.max(0, currentTeam.remainingPurse - minReserveRequired);
 
   const isLeadingBidder = currentBiddingTeam?.id === currentTeam.id;
-  const hasEnoughPurse = currentTeam.remainingPurse >= nextMinBid;
-  const isSquadFull = currentTeam.boughtPlayersCount >= currentTeam.maxPlayers;
+  const hasEnoughPurse = nextMinBid <= maxAllowedBid && currentTeam.remainingPurse >= nextMinBid;
   const isAuctionActive = room.status === 'ACTIVE';
 
   return (
@@ -590,14 +550,17 @@ export default function MobileBiddingPage() {
           </div>
         </div>
 
-        {/* Dynamic Remaining Purse Display */}
+        {/* Dynamic Remaining Purse & Max Bid Display */}
         <div className="flex items-center gap-3">
           <div className="text-right">
             <span className="text-[9px] uppercase font-black text-slate-400 tracking-wider block">
               PURSE BALANCE
             </span>
-            <span className="text-sm sm:text-base font-black text-amber-400 font-mono">
+            <span className="text-sm sm:text-base font-black text-amber-400 font-mono block leading-tight">
               ₹ {currentTeam.remainingPurse.toLocaleString('en-IN')}
+            </span>
+            <span className="text-[10px] font-bold text-emerald-400 font-mono block">
+              Max Bid: ₹{maxAllowedBid.toLocaleString('en-IN')}
             </span>
           </div>
 
@@ -741,17 +704,36 @@ export default function MobileBiddingPage() {
             </div>
           )}
 
-          {/* Quick Increment Row */}
+          {/* Max Bid & Reserve Info Strip */}
+          <div className="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between text-[11px] font-mono">
+            <span className="text-slate-400">
+              Reserve ({remainingSlotsAfterThis} slots): <strong className="text-slate-200">₹{minReserveRequired.toLocaleString('en-IN')}</strong>
+            </span>
+            <span className="text-emerald-400 font-black">
+              Max Bid: ₹{maxAllowedBid.toLocaleString('en-IN')}
+            </span>
+          </div>
+
+          {/* Quick Increment Row (Strictly aligned to configured bidIncrement!) */}
           <div className="grid grid-cols-3 gap-2">
-            {[500, 1000, 2000].map((inc) => {
-              const targetAmount = currentBid + inc;
-              const canAfford = currentTeam.remainingPurse >= targetAmount;
+            {[bidStep, bidStep * 2, bidStep * 5].map((inc) => {
+              const targetAmount = room.currentBiddingTeamId ? currentBid + inc : Math.max(basePrice, basePrice + inc - bidStep);
+              const canAfford = targetAmount <= maxAllowedBid && targetAmount <= currentTeam.remainingPurse;
               return (
                 <button
                   key={inc}
                   type="button"
                   onClick={() => handlePlaceBid(targetAmount)}
-                  disabled={biddingLoading || !isAuctionActive || !canAfford || isSquadFull || room.lastAction === 'SOLD' || room.lastAction === 'UNSOLD'}
+                  disabled={
+                    biddingLoading ||
+                    !isAuctionActive ||
+                    !canAfford ||
+                    isSquadFull ||
+                    isLeadingBidder ||
+                    !currentPlayer ||
+                    room.lastAction === 'SOLD' ||
+                    room.lastAction === 'UNSOLD'
+                  }
                   className="py-2.5 px-1 rounded-xl bg-slate-900 border border-slate-700 text-center text-xs font-black text-amber-400 hover:border-amber-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   +₹{inc.toLocaleString('en-IN')}
@@ -794,7 +776,7 @@ export default function MobileBiddingPage() {
                 <span>You Hold Leading Bid</span>
               </>
             ) : !hasEnoughPurse ? (
-              <span>Insufficient Purse Budget</span>
+              <span>Max Bid Limit (₹{maxAllowedBid.toLocaleString('en-IN')})</span>
             ) : isSquadFull ? (
               <span>Squad Limit Reached ({currentTeam.maxPlayers})</span>
             ) : !isAuctionActive ? (
@@ -808,7 +790,7 @@ export default function MobileBiddingPage() {
           </button>
 
           <p className="text-[10px] text-slate-500 text-center font-mono">
-            Tapping button transmits bid atomically via Supabase Realtime
+            Live Google Cloud Firestore Sync • Step ₹{bidStep.toLocaleString('en-IN')}
           </p>
         </div>
 

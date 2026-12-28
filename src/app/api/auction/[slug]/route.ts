@@ -76,11 +76,12 @@ export async function GET(
     if (view === 'live' || view === 'bid') {
       state.playersQueue = [];
     } else if (Array.isArray(state.playersQueue)) {
+      // Keep Pool payload lightweight (~35KB instead of ~10MB) by using CDN-cached /api/player-photo/[id] URLs
       state.playersQueue = state.playersQueue.map((item) => ({
         ...item,
         player: {
           ...item.player,
-          photoUrl: resolvePlayerPhotoFast(item.player),
+          photoUrl: optimizePhotoUrl(item.player) || `/api/player-photo/${encodeURIComponent(item.player.registrationId)}`,
         },
       }));
     }

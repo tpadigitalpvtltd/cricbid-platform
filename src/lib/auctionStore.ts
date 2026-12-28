@@ -435,7 +435,7 @@ export async function broadcastAuctionUpdate(slug: string, event: string, payloa
       }
     }
 
-    // 1. Instant 0.1ms In-Memory SSE Stream Broadcast (Works completely offline/without Supabase)
+    // 1. Instant 0.1ms In-Memory SSE Stream Broadcast (Local dev / same-instance)
     const subs = globalThis.__CRICBID_SSE_SUBSCRIBERS__?.get(cleanSlug);
     if (subs && subs.size > 0) {
       subs.forEach((cb) => {
@@ -445,63 +445,7 @@ export async function broadcastAuctionUpdate(slug: string, event: string, payloa
       });
     }
 
-    // 2. Push <2.2KB ultra-compact packet to ntfy.sh WebSocket relay so Mobile Owner Bids reach Projector in <50ms
-    if (broadcastPayload.state && broadcastPayload.state.room) {
-      try {
-        const s = broadcastPayload.state;
-        const ntfyTopic = `cricbid_live_${cleanSlug.replace(/[^a-z0-9]/g, '_').slice(0, 48)}`;
-        const ultraCompact = {
-          room: s.room,
-          currentPlayer: s.currentPlayer
-            ? {
-                registrationId: s.currentPlayer.registrationId,
-                fullName: s.currentPlayer.fullName,
-                age: s.currentPlayer.age,
-                role: s.currentPlayer.role,
-                battingStyle: s.currentPlayer.battingStyle,
-                bowlingStyle: s.currentPlayer.bowlingStyle,
-                photoUrl: optPhoto(s.currentPlayer),
-                tournamentTitle: s.currentPlayer.tournamentTitle,
-              }
-            : null,
-          currentPlayerState: s.currentPlayerState,
-          currentBiddingTeam: s.currentBiddingTeam
-            ? {
-                id: s.currentBiddingTeam.id,
-                name: s.currentBiddingTeam.name,
-                shortName: s.currentBiddingTeam.shortName,
-                color: s.currentBiddingTeam.color,
-                logoUrl: optLogo(s.currentBiddingTeam),
-                remainingPurse: s.currentBiddingTeam.remainingPurse,
-                totalPurse: s.currentBiddingTeam.totalPurse,
-                maxPlayers: s.currentBiddingTeam.maxPlayers,
-                boughtPlayersCount: s.currentBiddingTeam.boughtPlayersCount,
-              }
-            : null,
-          teams: (s.teams || []).map((t: any) => ({
-            id: t.id,
-            name: t.name,
-            shortName: t.shortName,
-            color: t.color,
-            logoUrl: optLogo(t),
-            totalPurse: t.totalPurse,
-            remainingPurse: t.remainingPurse,
-            maxPlayers: t.maxPlayers,
-            boughtPlayersCount: t.boughtPlayersCount,
-          })),
-          recentBids: (s.recentBids || []).slice(0, 3),
-          soldHistory: (s.soldHistory || []).slice(0, 3),
-          playersQueue: [],
-        };
-        fetch(`https://ntfy.sh/${ntfyTopic}`, {
-          method: 'POST',
-          body: JSON.stringify({ type: 'STATE_UPDATE', state: ultraCompact, ts: Date.now() }),
-          signal: AbortSignal.timeout(1500),
-        }).catch(() => {});
-      } catch {}
-    }
-
-    // 3. Supabase Realtime (only if healthy)
+    // 2. Realtime Broadcast (only if healthy)
     if (!isSupabaseHealthy()) {
       return;
     }
@@ -561,12 +505,12 @@ export async function getAuctionRoom(slug: string): Promise<AuctionRoom> {
   const local = readLocalData();
   const cachedRoom = local.rooms[cleanSlug];
 
-  // 1. Return Local Store immediately in 0ms if available (authoritative, never stalls on Supabase)
-  if (cachedRoom) {
+  // 1. On local dev (single Node process), return local store immediately in 0ms
+  if (cachedRoom && !isServerless) {
     return cachedRoom;
   }
 
-  // 2. Try Supabase only if local has no room and Supabase is healthy
+  // 2. On serverless (multi-lambda), always check Google Firestore for fresher cross-device bids
   if (isSupabaseHealthy()) {
     try {
       const roomQuery = supabase
@@ -574,7 +518,7 @@ export async function getAuctionRoom(slug: string): Promise<AuctionRoom> {
         .select('*')
         .ilike('tournament_slug', cleanSlug)
         .maybeSingle();
-      const { data, error } = await withTimeout(roomQuery, 650);
+      const { data, error } = await withTimeout(roomQuery, 4000);
 
       if (!error && data) {
         const dbBid = Number(data.current_bid) || 0;
@@ -596,11 +540,17 @@ export async function getAuctionRoom(slug: string): Promise<AuctionRoom> {
           lastActionTimestamp: dbTimestamp || Date.now(),
           updatedAt: data.updated_at || new Date().toISOString(),
         };
-        local.rooms[cleanSlug] = fetchedRoom;
-        saveLocalData(local);
-        return fetchedRoom;
+        if (!cachedRoom || dbTimestamp >= (cachedRoom.lastActionTimestamp || 0)) {
+          local.rooms[cleanSlug] = fetchedRoom;
+          saveLocalData(local);
+          return fetchedRoom;
+        }
       }
     } catch (err) {}
+  }
+
+  if (cachedRoom) {
+    return cachedRoom;
   }
 
   // 3. Create initial room
@@ -964,17 +914,32 @@ export function buildFullAuctionStateSync(params: {
   // Current bidding team
   const currentBiddingTeam = teams.find((t) => t.id === room.currentBiddingTeamId) || null;
 
-  // Build complete player queue
-  const playersQueue = rawPlayers.map((player) => {
+  // Build complete player queue (deduplicated + strict single-stage IN_AUCTION invariant)
+  const seenPlayerIds = new Set<string>();
+  const uniqueRawPlayers = rawPlayers.filter((p) => {
+    const pid = p?.registrationId;
+    if (!pid || seenPlayerIds.has(pid)) return false;
+    seenPlayerIds.add(pid);
+    return true;
+  });
+
+  const playersQueue = uniqueRawPlayers.map((player) => {
     const pState = playerStates[player.registrationId] || {
       playerId: player.registrationId,
       tournamentSlug: cleanSlug,
       status: 'PENDING' as PlayerAuctionStatus,
       basePrice: room.basePrice || 1000,
     };
+    // STRICT SINGLE-STAGE RULE: Only the 1 player currently on stage can have status 'IN_AUCTION'.
+    // Any other stale 'IN_AUCTION' player is automatically normalized back to 'PENDING'.
+    const normalizedStatus: PlayerAuctionStatus =
+      pState.status === 'IN_AUCTION' && player.registrationId !== room.currentPlayerId
+        ? 'PENDING'
+        : pState.status;
+
     return {
       player,
-      status: pState.status,
+      status: normalizedStatus,
       basePrice: pState.basePrice,
       soldPrice: pState.soldPrice,
       soldTeamName: pState.soldToTeamName,
@@ -1215,14 +1180,6 @@ export async function placeAuctionBid(params: {
     return { success: false, error: 'Invalid 4-digit Team PIN.' };
   }
 
-  // Check purse budget
-  if (amount > team.remainingPurse) {
-    return {
-      success: false,
-      error: `Insufficient purse! ${team.name} only has ₹${team.remainingPurse.toLocaleString('en-IN')} remaining.`,
-    };
-  }
-
   // Check player squad capacity
   if (team.boughtPlayersCount >= team.maxPlayers) {
     return {
@@ -1231,11 +1188,42 @@ export async function placeAuctionBid(params: {
     };
   }
 
-  // Check bid increment validity
-  if (amount <= room.currentBid && room.currentBiddingTeamId) {
+  // STRICT MAX BID / MINIMUM RESERVE RULE:
+  // Team must keep (remainingSlotsAfterThis * basePrice) in reserve for remaining squad slots.
+  const basePrice = Number(room.basePrice) || 1000;
+  const remainingSlotsAfterThis = Math.max(0, team.maxPlayers - team.boughtPlayersCount - 1);
+  const minReserveRequired = remainingSlotsAfterThis * basePrice;
+  const maxAllowedBid = Math.max(0, team.remainingPurse - minReserveRequired);
+
+  if (amount > maxAllowedBid) {
     return {
       success: false,
-      error: `Bid must be higher than current bid of ₹${room.currentBid.toLocaleString('en-IN')}`,
+      error: `Max Bid limit exceeded! ${team.name} must reserve ₹${minReserveRequired.toLocaleString('en-IN')} for ${remainingSlotsAfterThis} remaining slot${remainingSlotsAfterThis === 1 ? '' : 's'} (Max Bid: ₹${maxAllowedBid.toLocaleString('en-IN')}).`,
+    };
+  }
+
+  // Check purse budget (redundant safety guard)
+  if (amount > team.remainingPurse) {
+    return {
+      success: false,
+      error: `Insufficient purse! ${team.name} only has ₹${team.remainingPurse.toLocaleString('en-IN')} remaining.`,
+    };
+  }
+
+  // STRICT BID INCREMENT VALIDATION:
+  const configuredIncrement = Math.max(100, Number(room.bidIncrement) || 500);
+  if (room.currentBiddingTeamId) {
+    const minNextBid = room.currentBid + configuredIncrement;
+    if (amount < minNextBid) {
+      return {
+        success: false,
+        error: `Minimum next bid is ₹${minNextBid.toLocaleString('en-IN')} (increment ₹${configuredIncrement.toLocaleString('en-IN')}).`,
+      };
+    }
+  } else if (amount < basePrice) {
+    return {
+      success: false,
+      error: `Opening bid must be at least Base Price of ₹${basePrice.toLocaleString('en-IN')}.`,
     };
   }
 

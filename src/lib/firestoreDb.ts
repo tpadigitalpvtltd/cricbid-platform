@@ -7,7 +7,13 @@ declare global {
   var __CRICBID_FS_CACHE__: Record<string, { data: any[]; ts: number }> | undefined;
 }
 
-const COLLECTION_CACHE_TTL_MS = 15_000; // 15s cache to keep Firestore reads ultra-low on heavy browsing
+const COLLECTION_CACHE_TTL_MS = 15_000; // 15s cache for tournaments/players to keep Firestore reads low
+const REALTIME_NO_CACHE_TABLES = new Set([
+  'auction_rooms',
+  'auction_bids',
+  'auction_players',
+  'tournament_teams',
+]);
 
 function getFirebaseCredentials(): {
   projectId: string;
@@ -379,7 +385,12 @@ class FirestoreQueryBuilder implements PromiseLike<QueryResult> {
       const cacheKey = `${this.table}:tslug:${slugVal}`;
       const cacheStore = getCacheStore();
       const cached = cacheStore[cacheKey];
-      if (this.op === 'select' && cached && Date.now() - cached.ts < COLLECTION_CACHE_TTL_MS) {
+      if (
+        this.op === 'select' &&
+        !REALTIME_NO_CACHE_TABLES.has(this.table) &&
+        cached &&
+        Date.now() - cached.ts < COLLECTION_CACHE_TTL_MS
+      ) {
         return cached.data.filter((item) => matchesFilters(item.data, this.filters));
       }
 
@@ -396,10 +407,15 @@ class FirestoreQueryBuilder implements PromiseLike<QueryResult> {
       return items.filter((item) => matchesFilters(item.data, this.filters));
     }
 
-    // Fast path 3: Cached full collection read (15s TTL for heavy browsing)
+    // Fast path 3: Cached full collection read (15s TTL for heavy browsing, 0ms for live auction tables)
     const cacheStore = getCacheStore();
     const cached = cacheStore[this.table];
-    if (this.op === 'select' && cached && Date.now() - cached.ts < COLLECTION_CACHE_TTL_MS) {
+    if (
+      this.op === 'select' &&
+      !REALTIME_NO_CACHE_TABLES.has(this.table) &&
+      cached &&
+      Date.now() - cached.ts < COLLECTION_CACHE_TTL_MS
+    ) {
       return cached.data.filter((item) => matchesFilters(item.data, this.filters));
     }
 

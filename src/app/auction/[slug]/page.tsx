@@ -439,99 +439,13 @@ export default function ProjectorAuctionPage() {
       };
     }
 
-    // Listen to Server-Sent Events (/api/auction/[slug]/stream) for <1ms live push
-    let es: EventSource | null = null;
-    if ('EventSource' in window) {
-      try {
-        es = new EventSource(`/api/auction/${slug}/stream`);
-        es.onmessage = (evt) => {
-          try {
-            const data = JSON.parse(evt.data);
-            if (data?.state?.room) {
-              handleIncomingState(data.state);
-            }
-          } catch {}
-        };
-      } catch {}
-    }
-
     return () => {
       window.removeEventListener('storage', onStorage);
       if (bc) bc.close();
-      if (es) es.close();
     };
   }, [slug]);
 
-  // 2. Cross-Device Public WebSocket Relay (ntfy.sh) for <50ms Mobile-to-Projector TV sync
-  useEffect(() => {
-    if (!slug || typeof window === 'undefined' || !('WebSocket' in window)) return;
-    const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 48);
-    const ntfyTopic = `cricbid_live_${cleanSlug}`;
-    let ws: WebSocket | null = null;
-    let reconnectTimer: NodeJS.Timeout | null = null;
-    let isUnmounted = false;
-
-    const handleInnerPayload = (inner: any) => {
-      if (inner?.type === 'PHOTO_TRANSFORM') {
-        if (typeof inner.zoomScale === 'number') setZoomScale(inner.zoomScale);
-        if (typeof inner.panY === 'number') setPanY(inner.panY);
-        if (inner.photoFit === 'contain' || inner.photoFit === 'cover') setPhotoFit(inner.photoFit);
-      } else if (inner?.type === 'PLAYER_PHOTO' && inner?.playerId && inner?.photoUrl) {
-        setPhotoLoadError(false);
-        setState((prev) => {
-          if (!prev || !prev.currentPlayer || prev.currentPlayer.registrationId !== inner.playerId) return prev;
-          return {
-            ...prev,
-            currentPlayer: {
-              ...prev.currentPlayer,
-              photoUrl: String(inner.photoUrl),
-            },
-          };
-        });
-      } else if (inner?.state?.room) {
-        handleIncomingState(inner.state);
-      }
-    };
-
-    const connectWs = () => {
-      if (isUnmounted) return;
-      try {
-        ws = new WebSocket(`wss://ntfy.sh/${ntfyTopic}/ws`);
-        ws.onmessage = (evt) => {
-          try {
-            const outer = JSON.parse(evt.data);
-            if (outer?.event === 'message') {
-              if (outer?.attachment?.url) {
-                fetch(outer.attachment.url)
-                  .then((r) => r.json())
-                  .then(handleInnerPayload)
-                  .catch(() => {});
-              } else if (outer?.message) {
-                handleInnerPayload(JSON.parse(outer.message));
-              }
-            }
-          } catch {}
-        };
-        ws.onclose = () => {
-          if (!isUnmounted) {
-            reconnectTimer = setTimeout(connectWs, 3000);
-          }
-        };
-      } catch {}
-    };
-
-    connectWs();
-
-    return () => {
-      isUnmounted = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) {
-        try {
-          ws.close();
-        } catch {}
-      }
-    };
-  }, [slug]);
+  // 2. Cross-Device Sync handled cleanly via fast Google Firestore HTTP polling + BroadcastChannel (ntfy.sh removed for zero console errors)
 
   // 3. Supabase Realtime broadcast listener
   useEffect(() => {
@@ -1009,6 +923,9 @@ export default function ProjectorAuctionPage() {
                     <div className="flex items-center gap-2 text-[10px] font-mono">
                       <span className="text-amber-400 font-bold">₹{t.remainingPurse.toLocaleString('en-IN')}</span>
                       <span className="text-slate-500">• {t.boughtPlayersCount}/{t.maxPlayers}</span>
+                      <span className="text-emerald-400 font-semibold">
+                        • Max ₹{(t.boughtPlayersCount >= t.maxPlayers ? 0 : Math.max(0, t.remainingPurse - Math.max(0, t.maxPlayers - t.boughtPlayersCount - 1) * (room.basePrice || 1000))).toLocaleString('en-IN')}
+                      </span>
                     </div>
                   </div>
                 </div>

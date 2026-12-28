@@ -613,15 +613,6 @@ export default function AuctioneerControllerPage() {
         window.localStorage.setItem(`cricbid_photo_transform_${cleanSlug}`, JSON.stringify(packet));
       } catch {}
     }
-    if (typeof window !== 'undefined') {
-      try {
-        const ntfyTopic = `cricbid_live_${cleanSlug.replace(/[^a-z0-9]/g, '_').slice(0, 48)}`;
-        fetch(`https://ntfy.sh/${ntfyTopic}`, {
-          method: 'POST',
-          body: JSON.stringify(packet),
-        }).catch(() => {});
-      } catch {}
-    }
   };
 
   const fetchState = async () => {
@@ -827,30 +818,9 @@ export default function AuctioneerControllerPage() {
       broadcastChannelRef.current = bc;
     }
 
-    // Connect to SSE stream (/api/auction/[slug]/stream) for <2ms server push (e.g. mobile team owner bids)
-    let es: EventSource | null = null;
-    if ('EventSource' in window) {
-      try {
-        es = new EventSource(`/api/auction/${slug}/stream`);
-        es.onmessage = (evt) => {
-          try {
-            const data = JSON.parse(evt.data);
-            if (data?.state?.room) {
-              setState((prev) => {
-                const merged = mergeStateSafe(prev, data.state);
-                stateRef.current = merged;
-                return merged;
-              });
-            }
-          } catch {}
-        };
-      } catch {}
-    }
-
     return () => {
       if (bc) bc.close();
       broadcastChannelRef.current = null;
-      if (es) es.close();
     };
   }, [slug]);
 
@@ -885,63 +855,7 @@ export default function AuctioneerControllerPage() {
       } catch (e) {}
     }
 
-    // 3. Cross-Device Instant Push via public WebSocket Relay (ntfy.sh) — strictly < 2.2KB so ntfy never turns it into an attachment!
-    if (typeof window !== 'undefined') {
-      try {
-        const ntfyTopic = `cricbid_live_${cleanSlug.replace(/[^a-z0-9]/g, '_').slice(0, 48)}`;
-        const cp = newState.currentPlayer;
-        const cbt = newState.currentBiddingTeam;
-        const ultraCompactState = {
-          room: newState.room,
-          currentPlayer: cp
-            ? {
-                registrationId: cp.registrationId,
-                fullName: cp.fullName,
-                age: cp.age,
-                role: cp.role,
-                battingStyle: cp.battingStyle,
-                bowlingStyle: cp.bowlingStyle,
-                photoUrl: cp.photoUrl && cp.photoUrl.startsWith('data:') ? `/api/player-photo/${cp.registrationId}` : cp.photoUrl,
-                tournamentTitle: cp.tournamentTitle,
-              }
-            : null,
-          currentPlayerState: newState.currentPlayerState,
-          currentBiddingTeam: cbt
-            ? {
-                id: cbt.id,
-                name: cbt.name,
-                shortName: cbt.shortName,
-                color: cbt.color,
-                logoUrl: cbt.logoUrl && cbt.logoUrl.startsWith('data:') ? `/api/team-logo/${cbt.id}` : cbt.logoUrl,
-                remainingPurse: cbt.remainingPurse,
-                totalPurse: cbt.totalPurse,
-                maxPlayers: cbt.maxPlayers,
-                boughtPlayersCount: cbt.boughtPlayersCount,
-              }
-            : null,
-          teams: (newState.teams || []).map((t) => ({
-            id: t.id,
-            name: t.name,
-            shortName: t.shortName,
-            color: t.color,
-            logoUrl: t.logoUrl && t.logoUrl.startsWith('data:') ? `/api/team-logo/${t.id}` : t.logoUrl,
-            totalPurse: t.totalPurse,
-            remainingPurse: t.remainingPurse,
-            maxPlayers: t.maxPlayers,
-            boughtPlayersCount: t.boughtPlayersCount,
-          })),
-          recentBids: (newState.recentBids || []).slice(0, 3),
-          soldHistory: (newState.soldHistory || []).slice(0, 3),
-          playersQueue: [],
-        };
-        fetch(`https://ntfy.sh/${ntfyTopic}`, {
-          method: 'POST',
-          body: JSON.stringify({ type: 'STATE_UPDATE', state: ultraCompactState, ts: now }),
-        }).catch(() => {});
-      } catch (e) {}
-    }
-
-    // 4. Supabase WebSocket (if available)
+    // 3. Realtime Channel (if available)
     if (supabaseChannelRef.current) {
       try {
         supabaseChannelRef.current.send({
@@ -1353,7 +1267,7 @@ export default function AuctioneerControllerPage() {
     }
   };
 
-  // Instant 1-Tap Direct Team Bidding (+₹1,000)
+  // Instant 1-Tap Direct Team Bidding (Uses configured bidIncrement + strict Max Bid reserve check)
   const handleDirectTeamBid = async (teamId: string) => {
     if (!currentPlayer) {
       showToast('Please load a player on stage first.', 'error');
@@ -1367,20 +1281,29 @@ export default function AuctioneerControllerPage() {
       return;
     }
 
+    const basePrice = state?.currentPlayerState?.basePrice || room.basePrice || 1000;
+    const step = Math.max(100, room.bidIncrement || 1000);
     let bidAmount: number;
     if (!currentBiddingTeam || currentBid === 0) {
-      bidAmount = state?.currentPlayerState?.basePrice || room.basePrice || 1000;
+      bidAmount = basePrice;
     } else {
-      bidAmount = currentBid + 1000;
-    }
-
-    if (team.remainingPurse < bidAmount) {
-      showToast(`Insufficient balance! ${team.name} has only ₹${team.remainingPurse.toLocaleString('en-IN')}`, 'error');
-      return;
+      bidAmount = currentBid + step;
     }
 
     if (team.boughtPlayersCount >= team.maxPlayers) {
       showToast(`${team.name} has already filled their max squad limit of ${team.maxPlayers} players!`, 'error');
+      return;
+    }
+
+    const remainingSlotsAfterThis = Math.max(0, team.maxPlayers - team.boughtPlayersCount - 1);
+    const minReserve = remainingSlotsAfterThis * (room.basePrice || 1000);
+    const maxAllowedBid = Math.max(0, team.remainingPurse - minReserve);
+
+    if (bidAmount > maxAllowedBid) {
+      showToast(
+        `Max Bid limit! ${team.name} must reserve ₹${minReserve.toLocaleString('en-IN')} for ${remainingSlotsAfterThis} remaining slots (Max Bid: ₹${maxAllowedBid.toLocaleString('en-IN')})`,
+        'error'
+      );
       return;
     }
 
@@ -2254,13 +2177,6 @@ export default function AuctioneerControllerPage() {
         }
         try {
           window.localStorage.setItem(`cricbid_stage_photo_${cleanSlug}`, JSON.stringify(photoPkt));
-        } catch {}
-        try {
-          const ntfyTopic = `cricbid_live_${cleanSlug.replace(/[^a-z0-9]/g, '_').slice(0, 48)}`;
-          fetch(`https://ntfy.sh/${ntfyTopic}`, {
-            method: 'POST',
-            body: JSON.stringify(photoPkt),
-          }).catch(() => {});
         } catch {}
       }
 
@@ -3144,7 +3060,7 @@ export default function AuctioneerControllerPage() {
                       Franchises (Tap Any Team to Place Bid)
                     </label>
                     <span className="text-[11px] text-slate-400">
-                      Direct 1-tap bidding: each click advances bid by <strong className="text-amber-300">+₹1,000</strong>
+                      Direct 1-tap bidding: each click advances bid by <strong className="text-amber-300">+₹{(room.bidIncrement || 1000).toLocaleString('en-IN')}</strong>
                     </span>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10px] text-emerald-400 font-bold flex items-center gap-1">
@@ -3160,11 +3076,16 @@ export default function AuctioneerControllerPage() {
                   <div className="grid grid-cols-2 gap-3">
                     {teams.map((t) => {
                       const isCurrentHolding = currentBiddingTeam?.id === t.id;
+                      const step = Math.max(100, room.bidIncrement || 1000);
+                      const baseP = state?.currentPlayerState?.basePrice || room.basePrice || 1000;
                       const nextAmount = !currentBiddingTeam || currentBid === 0
-                        ? (state?.currentPlayerState?.basePrice || room.basePrice || 1000)
-                        : (currentBid + 1000);
-                      const canAfford = t.remainingPurse >= nextAmount;
+                        ? baseP
+                        : (currentBid + step);
                       const hasSquadRoom = t.boughtPlayersCount < t.maxPlayers;
+                      const remSlots = Math.max(0, t.maxPlayers - t.boughtPlayersCount - 1);
+                      const minReserve = remSlots * (room.basePrice || 1000);
+                      const maxAllowedBid = hasSquadRoom ? Math.max(0, t.remainingPurse - minReserve) : 0;
+                      const canAfford = nextAmount <= maxAllowedBid && t.remainingPurse >= nextAmount;
                       const canBid = canAfford && hasSquadRoom && !isCurrentHolding && Boolean(currentPlayer);
 
                       return (
@@ -3172,7 +3093,7 @@ export default function AuctioneerControllerPage() {
                           key={t.id}
                           type="button"
                           onClick={() => handleDirectTeamBid(t.id)}
-                          disabled={actionLoading || !canBid}
+                          disabled={!canBid}
                           className={`p-3.5 rounded-2xl border text-left transition-all relative transform active:scale-95 cursor-pointer shadow-md flex flex-col justify-between ${
                             isCurrentHolding
                               ? 'border-emerald-400 bg-emerald-500/20 ring-2 ring-emerald-400/50 shadow-[0_0_20px_rgba(16,185,129,0.25)]'
@@ -3201,6 +3122,9 @@ export default function AuctioneerControllerPage() {
                                 <span className="text-[10px] text-slate-400 font-mono block">
                                   Purse: <strong className={!canAfford ? 'text-rose-400' : 'text-amber-300'}>₹{t.remainingPurse.toLocaleString('en-IN')}</strong>
                                 </span>
+                                <span className="text-[10px] text-emerald-400 font-mono block">
+                                  Max Bid: <strong>₹{maxAllowedBid.toLocaleString('en-IN')}</strong> • {t.boughtPlayersCount}/{t.maxPlayers}
+                                </span>
                               </div>
                             </div>
                           </div>
@@ -3213,7 +3137,7 @@ export default function AuctioneerControllerPage() {
                               </span>
                             ) : !canAfford ? (
                               <span className="w-full py-2 rounded-xl text-[11px] font-black uppercase bg-rose-950/60 border border-rose-900/80 text-rose-300 flex items-center justify-center gap-1">
-                                ⚠️ Insufficient Purse
+                                ⚠️ Max Bid: ₹{maxAllowedBid.toLocaleString('en-IN')}
                               </span>
                             ) : !hasSquadRoom ? (
                               <span className="w-full py-2 rounded-xl text-[11px] font-black uppercase bg-slate-900 border border-slate-800 text-slate-400 flex items-center justify-center gap-1">

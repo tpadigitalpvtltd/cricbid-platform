@@ -236,43 +236,9 @@ export default function MobileSpectatorLivePage() {
       };
     }
 
-    const ntfyTopic = `cricbid_live_${cleanSlug.replace(/[^a-z0-9]/g, '_').slice(0, 48)}`;
-    let ws: WebSocket | null = null;
-    let reconnectTimer: NodeJS.Timeout | null = null;
-    let isUnmounted = false;
-
-    const connectWs = () => {
-      if (isUnmounted || !('WebSocket' in window)) return;
-      try {
-        ws = new WebSocket(`wss://ntfy.sh/${ntfyTopic}/ws`);
-        ws.onmessage = (evt) => {
-          try {
-            const outer = JSON.parse(evt.data);
-            if (outer?.event === 'message' && outer?.message) {
-              const inner = JSON.parse(outer.message);
-              if (inner?.state?.room) {
-                setState((prev) => mergeStateSafe(prev, inner.state));
-              }
-            }
-          } catch {}
-        };
-        ws.onclose = () => {
-          if (!isUnmounted) reconnectTimer = setTimeout(connectWs, 3000);
-        };
-      } catch {}
-    };
-    connectWs();
-
     return () => {
-      isUnmounted = true;
       window.removeEventListener('storage', onStorage);
       if (bc) bc.close();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) {
-        try {
-          ws.close();
-        } catch {}
-      }
     };
   }, [slug]);
 
