@@ -2,15 +2,30 @@ import { NextResponse } from 'next/server';
 import { supabase, withTimeout } from '@/lib/supabase';
 import { getTournamentBySlug } from '@/lib/tournamentStore';
 
-// In-memory cache for fast sub-millisecond responses
-const bannerCache = new Map<string, { buffer: Buffer; contentType: string; timestamp: number }>();
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+// Short 5-second cache so newly updated banners appear immediately across all devices!
+declare global {
+  var __CRICBID_BANNER_CACHE__: Map<string, { buffer: Buffer; contentType: string; timestamp: number }> | undefined;
+}
+
+function getBannerCache() {
+  if (!globalThis.__CRICBID_BANNER_CACHE__) {
+    globalThis.__CRICBID_BANNER_CACHE__ = new Map();
+  }
+  return globalThis.__CRICBID_BANNER_CACHE__;
+}
+
+export function invalidateBannerCache(slug: string): void {
+  const clean = String(slug || '').trim().toLowerCase();
+  getBannerCache().delete(clean);
+}
+
+const CACHE_TTL_MS = 5_000; // 5 seconds max memory cache
 
 const DEFAULT_BANNER =
   'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?q=80&w=1200&auto=format&fit=crop';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 3600;
+export const revalidate = 0;
 
 export async function GET(
   request: Request,
@@ -22,21 +37,30 @@ export async function GET(
       return NextResponse.redirect(DEFAULT_BANNER, 302);
     }
 
-    const cleanSlug = decodeURIComponent(rawSlug).trim().toLowerCase();
+    const cleanSlug = decodeURIComponent(rawSlug)
+      .replace(/[\u2010-\u2015\u2212]/g, '-')
+      .trim()
+      .toLowerCase();
 
-    // 1. Check in-memory cache first
-    const cached = bannerCache.get(cleanSlug);
-    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-      return new Response(new Uint8Array(cached.buffer), {
-        status: 200,
-        headers: {
-          'Content-Type': cached.contentType,
-          'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
-        },
-      });
+    const bannerCache = getBannerCache();
+    const { searchParams } = new URL(request.url);
+    const forceFresh = Boolean(searchParams.get('v') || searchParams.get('t'));
+
+    // 1. Check short 5s in-memory cache (skipped if cache-busted)
+    if (!forceFresh) {
+      const cached = bannerCache.get(cleanSlug);
+      if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+        return new Response(new Uint8Array(cached.buffer), {
+          status: 200,
+          headers: {
+            'Content-Type': cached.contentType,
+            'Cache-Control': 'no-cache, must-revalidate',
+          },
+        });
+      }
     }
 
-    // 2. Query Supabase for banner_url
+    // 2. Query Firestore for latest banner_url
     let bannerUrl = '';
     try {
       const { data, error } = await withTimeout(
@@ -45,9 +69,9 @@ export async function GET(
           .select('banner_url')
           .ilike('slug', cleanSlug)
           .maybeSingle(),
-        3000
+        5000
       );
-      if (!error && data?.banner_url) {
+      if (!error && data?.banner_url && !String(data.banner_url).startsWith('/api/tournament-banner/')) {
         bannerUrl = data.banner_url;
       }
     } catch (e) {}
@@ -88,7 +112,7 @@ export async function GET(
           status: 200,
           headers: {
             'Content-Type': contentType,
-            'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
+            'Cache-Control': 'no-cache, must-revalidate',
           },
         });
       }

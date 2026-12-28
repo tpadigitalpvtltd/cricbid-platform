@@ -418,7 +418,18 @@ export async function updateTournamentAsync(
   if (updates.tagline !== undefined) dbUpdates.tagline = updates.tagline;
   if (updates.city !== undefined) dbUpdates.city = updates.city.trim();
   if (updates.venue !== undefined) dbUpdates.venue = updates.venue.trim();
-  if (updates.bannerUrl !== undefined) dbUpdates.banner_url = updates.bannerUrl;
+  // NEVER overwrite a real uploaded banner in Firestore with the proxy URL "/api/tournament-banner/..."!
+  if (
+    updates.bannerUrl !== undefined &&
+    typeof updates.bannerUrl === 'string' &&
+    updates.bannerUrl.trim() &&
+    !updates.bannerUrl.trim().startsWith('/api/tournament-banner/')
+  ) {
+    // Guard Firestore 1MB doc limit: only save if < 900KB
+    if (updates.bannerUrl.length < 900000) {
+      dbUpdates.banner_url = updates.bannerUrl;
+    }
+  }
   if (updates.registrationDeadline !== undefined) dbUpdates.registration_deadline = updates.registrationDeadline;
   if (updates.auctionDate !== undefined) dbUpdates.auction_date = updates.auctionDate;
   if (updates.isPaid !== undefined) dbUpdates.is_paid = Boolean(updates.isPaid);
@@ -450,6 +461,38 @@ export async function updateTournamentAsync(
           .maybeSingle();
         data = byId.data;
         error = byId.error;
+      }
+
+      // 3. If tournament existed only in seed/local JSON and not yet in Firestore, upsert it now!
+      if (!data && !error) {
+        const localExisting = readTournamentsFromFile().find(
+          (t) => t.id === idOrSlug || t.slug.toLowerCase() === idOrSlug.toLowerCase()
+        );
+        if (localExisting) {
+          const merged = { ...localExisting, ...updates };
+          await supabase.from('tournaments').upsert({
+            id: merged.id,
+            slug: merged.slug,
+            title: merged.title,
+            tagline: merged.tagline || '',
+            city: merged.city,
+            venue: merged.venue,
+            banner_url:
+              merged.bannerUrl && !merged.bannerUrl.startsWith('/api/tournament-banner/')
+                ? merged.bannerUrl
+                : '',
+            registration_deadline: merged.registrationDeadline || '',
+            auction_date: merged.auctionDate || '',
+            is_paid: Boolean(merged.isPaid),
+            entry_fee: Number(merged.entryFee) || 0,
+            google_sheet_url: merged.googleSheetUrl || '',
+            organizer_name: merged.organizerName || 'Tournament Host',
+            organizer_contact: merged.organizerContact || '',
+            registered_count: Number(merged.registeredCount) || 0,
+            created_at: merged.createdAt || new Date().toISOString(),
+          });
+          updatedRecord = merged;
+        }
       }
 
       if (!error && data) {
