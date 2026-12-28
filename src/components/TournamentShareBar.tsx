@@ -35,21 +35,28 @@ export const TournamentShareBar: React.FC<TournamentShareBarProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
+  const cleanShortName = (tournamentTitle || slug || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)+/g, '');
+
   const [shareUrl, setShareUrl] = useState<string>(() => {
+    const pathPart = cleanShortName ? `/${cleanShortName}` : `/tournament/${slug}/register`;
     if (typeof window !== 'undefined') {
-      return `${window.location.origin}/tournament/${slug}/register`;
+      return `${window.location.origin}${pathPart}`;
     }
     const envUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '');
     return envUrl
-      ? `${envUrl}/tournament/${slug}/register`
-      : `https://cricbid-platform-zeta.vercel.app/tournament/${slug}/register`;
+      ? `${envUrl}${pathPart}`
+      : `https://cricbid-platform--cricbid-d67c0.asia-southeast1.hosted.app${pathPart}`;
   });
 
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
-      setShareUrl(`${window.location.origin}/tournament/${slug}/register`);
+      const pathPart = cleanShortName ? `/${cleanShortName}` : `/tournament/${slug}/register`;
+      setShareUrl(`${window.location.origin}${pathPart}`);
     }
-  }, [slug]);
+  }, [slug, cleanShortName]);
 
   // WhatsApp pre-formatted viral share message
   const whatsappMessage =
