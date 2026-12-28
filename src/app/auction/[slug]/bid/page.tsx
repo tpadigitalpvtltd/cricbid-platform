@@ -239,7 +239,8 @@ export default function MobileBiddingPage() {
     return () => clearInterval(interval);
   }, [slug, currentTeam?.id]);
 
-  // Instant 0ms BroadcastChannel + localStorage + SSE + ntfy.sh WebSocket sync
+  // Do NOT pre-hydrate stale localStorage state on reload (prevents flashing old 7/15 purse/squad & enabling bids for a full team).
+  // Instant BroadcastChannel / storage events still sync live updates across tabs in 0ms!
   useEffect(() => {
     if (!slug || typeof window === 'undefined') return;
     const cleanSlug = slug.toLowerCase();
@@ -258,17 +259,6 @@ export default function MobileBiddingPage() {
         }
       }
     };
-
-    try {
-      const cachedRaw = window.localStorage.getItem(storageKey);
-      if (cachedRaw) {
-        const parsed = JSON.parse(cachedRaw);
-        if (parsed?.state?.room) {
-          applyIncoming(parsed.state);
-          setLoading(false);
-        }
-      }
-    } catch {}
 
     const onStorage = (e: StorageEvent) => {
       if (e.key === storageKey && e.newValue) {
@@ -526,7 +516,9 @@ export default function MobileBiddingPage() {
 
   const isLeadingBidder = currentBiddingTeam?.id === liveTeam.id;
   const hasEnoughPurse = nextMinBid <= maxAllowedBid && liveTeam.remainingPurse >= nextMinBid;
-  const isAuctionActive = room.status === 'ACTIVE';
+  const allTeamsFull = teams.length > 0 && teams.every((t) => t.boughtPlayersCount >= t.maxPlayers);
+  const isAuctionCompleted = room.status === 'COMPLETED' || allTeamsFull;
+  const isAuctionActive = room.status === 'ACTIVE' && !isAuctionCompleted;
 
   return (
     <div className="min-h-screen bg-[#070b16] text-white flex flex-col justify-between font-sans selection:bg-amber-400 selection:text-slate-950">
@@ -791,6 +783,8 @@ export default function MobileBiddingPage() {
               <span>Max Bid Limit (₹{maxAllowedBid.toLocaleString('en-IN')})</span>
             ) : isSquadFull ? (
               <span>Squad Limit Reached ({currentTeam.maxPlayers})</span>
+            ) : isAuctionCompleted ? (
+              <span>🏆 Auction Complete — All Teams Full</span>
             ) : !isAuctionActive ? (
               <span>Auction Currently Paused</span>
             ) : (

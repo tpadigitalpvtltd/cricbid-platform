@@ -881,10 +881,39 @@ export async function getAuctionPlayerStates(slug: string): Promise<Record<strin
 /**
  * Update a Player's Auction State
  */
-export async function saveAuctionPlayerState(state: AuctionPlayerState): Promise<void> {
+export async function saveAuctionPlayerState(
+  state: AuctionPlayerState,
+  options?: { allowOverwriteSold?: boolean }
+): Promise<void> {
   const cleanSlug = state.tournamentSlug.toLowerCase();
   const local = readLocalData();
   if (!local.playerStates[cleanSlug]) local.playerStates[cleanSlug] = {};
+
+  // IMMUTABLE SOLD LOCK: Never allow PENDING / IN_AUCTION to overwrite an already-SOLD player!
+  const isDowngradingFromSold =
+    !options?.allowOverwriteSold && (state.status === 'PENDING' || state.status === 'IN_AUCTION');
+
+  if (isDowngradingFromSold) {
+    if (local.playerStates[cleanSlug][state.playerId]?.status === 'SOLD') {
+      return;
+    }
+    if (isServerless && isSupabaseHealthy()) {
+      try {
+        const { data: existingDoc } = await withTimeout(
+          supabase
+            .from('auction_players')
+            .select('status')
+            .eq('id', `${cleanSlug}_${state.playerId}`)
+            .maybeSingle(),
+          3000
+        );
+        if (existingDoc && existingDoc.status === 'SOLD') {
+          return;
+        }
+      } catch {}
+    }
+  }
+
   local.playerStates[cleanSlug][state.playerId] = state;
   saveLocalData(local);
 
@@ -1025,6 +1054,12 @@ export function buildFullAuctionStateSync(params: {
       t.remainingPurse = Math.max(0, t.totalPurse - spentAmount);
     }
   });
+
+  // AUTOMATIC AUCTION COMPLETE DETECTION: When all franchises have 100% filled their squads!
+  const allTeamsFull = teams.length > 0 && teams.every((t) => t.boughtPlayersCount >= t.maxPlayers);
+  if (allTeamsFull && room.status === 'ACTIVE') {
+    room.status = 'COMPLETED';
+  }
 
   return {
     room,
@@ -1451,18 +1486,18 @@ export async function executeAuctioneerAction(params: {
     };
     playerStates[player.registrationId] = newPState;
 
-    Promise.all([
+    await Promise.all([
       saveAuctionRoom(room),
       saveAuctionPlayerState(newPState),
-    ]).catch((err) => console.error('Save error:', err));
+    ]);
   } else if (action === 'NEXT_PLAYER' || action === 'PREV_PLAYER') {
-    // If previous stage player was IN_AUCTION (not SOLD or UNSOLD), return them to PENDING
-    if (room.currentPlayerId) {
+    // If previous stage player was IN_AUCTION (strictly NOT SOLD or UNSOLD), return them to PENDING
+    if (room.currentPlayerId && room.lastAction !== 'SOLD') {
       const prevSt = playerStates[room.currentPlayerId];
       if (prevSt && prevSt.status === 'IN_AUCTION') {
         prevSt.status = 'PENDING';
         prevSt.updatedAt = new Date().toISOString();
-        saveAuctionPlayerState(prevSt).catch(() => {});
+        await saveAuctionPlayerState(prevSt);
       }
     }
 
@@ -1531,19 +1566,19 @@ export async function executeAuctioneerAction(params: {
       };
       playerStates[nextPlayer.registrationId] = newPState;
 
-      Promise.all([
+      await Promise.all([
         saveAuctionRoom(room),
         saveAuctionPlayerState(newPState),
-      ]).catch((err) => console.error('Save error:', err));
+      ]);
     }
   } else if (action === 'SKIP_PLAYER') {
-    if (room.currentPlayerId) {
+    if (room.currentPlayerId && room.lastAction !== 'SOLD') {
       const currState = playerStates[room.currentPlayerId];
-      // If current player was IN_AUCTION, reset back to PENDING so they can be auctioned later
+      // If current player was IN_AUCTION (strictly NOT SOLD), reset back to PENDING so they can be auctioned later
       if (currState && currState.status === 'IN_AUCTION') {
         currState.status = 'PENDING';
         currState.updatedAt = new Date().toISOString();
-        saveAuctionPlayerState(currState).catch((e) => console.error(e));
+        await saveAuctionPlayerState(currState);
       }
     }
 
@@ -1595,10 +1630,10 @@ export async function executeAuctioneerAction(params: {
       };
       playerStates[nextPlayer.registrationId] = newPState;
 
-      Promise.all([
+      await Promise.all([
         saveAuctionRoom(room),
         saveAuctionPlayerState(newPState),
-      ]).catch((err) => console.error('Save error:', err));
+      ]);
     }
   } else if (action === 'MARK_SOLD') {
     const soldPlayerId = payload?.playerId || room.currentPlayerId;
@@ -1612,9 +1647,26 @@ export async function executeAuctioneerAction(params: {
       return { success: false, error: 'Cannot mark as SOLD without at least one valid bid from a team!' };
     }
 
+    // IDEMPOTENCY GUARD: If this player is ALREADY SOLD in Firestore, never double-sell or overwrite!
+    if (playerStates[soldPlayerId]?.status === 'SOLD') {
+      const existingFull = buildFullAuctionStateSync({
+        slug: cleanSlug,
+        room,
+        teams,
+        rawPlayers,
+        playerStates,
+        bids: await getAuctionBids(cleanSlug, 15),
+      });
+      return { success: true, state: existingFull };
+    }
+
     const winningTeam = teams.find((t) => t.id === soldTeamId);
     if (!winningTeam) {
       return { success: false, error: 'Winning team not found' };
+    }
+
+    if (winningTeam.boughtPlayersCount >= winningTeam.maxPlayers) {
+      return { success: false, error: `${winningTeam.name} squad is already full (${winningTeam.maxPlayers}/${winningTeam.maxPlayers}).` };
     }
 
     // Deduct purse and increment squad count (buildFullAuctionStateSync will also self-heal exact totals)
@@ -1635,8 +1687,14 @@ export async function executeAuctioneerAction(params: {
     };
     playerStates[soldPlayerId] = soldPState;
 
-    // Only update room.lastAction = 'SOLD' if room hasn't already moved to the next player!
-    if (room.currentPlayerId === soldPlayerId) {
+    // Check if ALL franchises are now 100% full -> mark auction COMPLETED!
+    const allTeamsNowFull = teams.length > 0 && teams.every((t) => t.boughtPlayersCount >= t.maxPlayers);
+    if (allTeamsNowFull) {
+      room.status = 'COMPLETED';
+      room.lastAction = 'SOLD';
+      room.lastActionTimestamp = Number(payload?.actionTimestamp) || Date.now();
+      room.timerRunning = false;
+    } else if (room.currentPlayerId === soldPlayerId) {
       room.lastAction = 'SOLD';
       room.lastActionTimestamp = Number(payload?.actionTimestamp) || Date.now();
       room.timerRunning = false;
@@ -1690,7 +1748,7 @@ export async function executeAuctioneerAction(params: {
       await saveAuctionRoom(room);
     }
 
-    await saveAuctionPlayerState(unsoldState);
+    await saveAuctionPlayerState(unsoldState, { allowOverwriteSold: true });
   } else if (action === 'UNDO_SOLD') {
     let targetPlayerId = payload?.playerId || room.currentPlayerId;
     let targetState = targetPlayerId ? playerStates[targetPlayerId] : null;
@@ -1735,10 +1793,10 @@ export async function executeAuctioneerAction(params: {
     room.lastAction = 'UNDO';
     room.lastActionTimestamp = Date.now();
 
-    Promise.all([
-      saveAuctionPlayerState(targetState),
+    await Promise.all([
+      saveAuctionPlayerState(targetState, { allowOverwriteSold: true }),
       saveAuctionRoom(room),
-    ]).catch((e) => console.error(e));
+    ]);
   } else if (action === 'MANUAL_EDIT_PLAYER_AUCTION') {
     const targetPlayerId = payload?.playerId;
     if (!targetPlayerId) {

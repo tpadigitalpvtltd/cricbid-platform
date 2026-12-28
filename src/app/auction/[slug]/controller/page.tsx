@@ -2525,10 +2525,12 @@ export default function AuctioneerControllerPage() {
     return true;
   });
 
-  // Teams totals
+  // Teams totals & Automatic Auction Complete flag
   const totalPursePool = teams.reduce((acc, t) => acc + (t.totalPurse || 0), 0);
   const remainingPursePool = teams.reduce((acc, t) => acc + (t.remainingPurse || 0), 0);
   const spentPursePool = totalPursePool - remainingPursePool;
+  const allTeamsFull = teams.length > 0 && teams.every((t) => t.boughtPlayersCount >= t.maxPlayers);
+  const isAuctionCompleted = room.status === 'COMPLETED' || allTeamsFull;
 
   return (
     <div className="min-h-screen bg-[#070b16] text-white flex flex-col font-sans relative">
@@ -2993,12 +2995,24 @@ export default function AuctioneerControllerPage() {
               </div>
             </div>
 
+            {/* AUCTION COMPLETE BANNER (When all franchises are 100% full) */}
+            {isAuctionCompleted && (
+              <div className="mb-4 p-5 rounded-2xl bg-gradient-to-r from-emerald-500/20 via-amber-500/20 to-emerald-500/20 border-2 border-emerald-400/60 text-center shadow-[0_0_30px_rgba(16,185,129,0.25)]">
+                <div className="text-xl sm:text-2xl font-black uppercase text-emerald-300 tracking-wide">
+                  🏆 AUCTION COMPLETE — ALL FRANCHISES FULL!
+                </div>
+                <p className="text-xs text-slate-200 mt-1">
+                  All {teams.length} teams have completed their squads ({teams.reduce((s, t) => s + t.boughtPlayersCount, 0)} players sold).
+                </p>
+              </div>
+            )}
+
             {/* 5-SECOND FINAL CALL HAMMER BUTTON */}
             <div className="pt-4 border-t border-slate-800">
               <button
                 type="button"
                 onClick={hammerSecondsLeft !== null ? cancelHammerCountdown : startHammerCountdown}
-                disabled={!currentPlayer}
+                disabled={!currentPlayer || isAuctionCompleted}
                 className={`w-full py-4 px-4 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95 cursor-pointer ${
                   hammerSecondsLeft !== null
                     ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse border-2 border-amber-300 shadow-[0_0_30px_rgba(244,63,94,0.6)]'
@@ -3024,7 +3038,7 @@ export default function AuctioneerControllerPage() {
             <div className="grid grid-cols-2 gap-3 pt-3">
               <button
                 onClick={handleMarkSold}
-                disabled={!currentBiddingTeam || !currentPlayer}
+                disabled={!currentBiddingTeam || !currentPlayer || isAuctionCompleted}
                 className="py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
                 <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
@@ -3033,7 +3047,7 @@ export default function AuctioneerControllerPage() {
 
               <button
                 onClick={handleMarkUnsold}
-                disabled={!currentPlayer}
+                disabled={!currentPlayer || isAuctionCompleted}
                 className="py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
                 <XCircle className="w-5 h-5 stroke-[2.5]" />
@@ -3056,7 +3070,8 @@ export default function AuctioneerControllerPage() {
               <button
                 type="button"
                 onClick={handleSkipPlayer}
-                className="py-2.5 px-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-all shadow"
+                disabled={isAuctionCompleted}
+                className="py-2.5 px-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-all shadow disabled:opacity-40 disabled:cursor-not-allowed"
                 title="Skip to next player without marking sold or unsold"
               >
                 <SkipForward className="w-3.5 h-3.5 text-slate-400 shrink-0" />
