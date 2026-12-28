@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Flame, Radio, RefreshCw, Users, ShieldCheck } from 'lucide-react';
+import { Flame, Radio, RefreshCw, ShieldCheck } from 'lucide-react';
 
 interface LiveCounterWidgetProps {
   tournamentSlug: string;
@@ -26,6 +26,7 @@ export const LiveCounterWidget: React.FC<LiveCounterWidgetProps> = ({
       setCount(externalCount);
     }
   }, [externalCount]);
+
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchLiveCount = async () => {
@@ -48,7 +49,6 @@ export const LiveCounterWidget: React.FC<LiveCounterWidgetProps> = ({
 
   useEffect(() => {
     fetchLiveCount();
-    // Refresh every 20 seconds for real-time auction draft hype
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && !document.hidden) {
         fetchLiveCount();
@@ -58,53 +58,49 @@ export const LiveCounterWidget: React.FC<LiveCounterWidgetProps> = ({
   }, [tournamentSlug]);
 
   return (
-    <div className="w-full rounded-2xl glass-panel-gold p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in">
-      
-      {/* Left: Dynamic Live Counter */}
-      <div className="flex items-center gap-3">
-        <div className="relative">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-rose-500 to-amber-500 flex items-center justify-center text-white shadow-[0_0_15px_rgba(244,63,94,0.4)] animate-pulse">
-            <Flame className="w-6 h-6 fill-current text-yellow-300" />
+    <div className="w-full rounded-2xl glass-panel-gold px-3.5 py-3 sm:px-5 sm:py-3.5 flex flex-row items-center justify-between gap-3 animate-in fade-in">
+      {/* Left: Compact Pro Live Counter */}
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="relative shrink-0">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 flex items-center justify-center text-white shadow-[0_0_20px_rgba(245,158,11,0.35)]">
+            <Flame className="w-5 h-5 fill-current text-yellow-100" />
           </div>
-          <span className="absolute -top-1 -right-1 flex h-3 w-3">
+          <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border-2 border-[#080d1a]"></span>
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 border border-slate-950"></span>
           </span>
         </div>
 
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 uppercase tracking-widest flex items-center gap-1">
-              <Radio className="w-2.5 h-2.5 animate-pulse" /> LIVE DRAFT POOL
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-400/30 uppercase tracking-wider inline-flex items-center gap-1">
+              <Radio className="w-2.5 h-2.5 animate-pulse" /> LIVE POOL
             </span>
-            <span className="text-[10px] font-semibold text-emerald-400 flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3" /> Verified Live
+            <span className="text-[10px] font-semibold text-emerald-300 inline-flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3" /> Verified
             </span>
           </div>
-          
-          <div className="flex items-baseline gap-2 mt-0.5">
-            <span className="text-xl sm:text-2xl font-black text-white font-sans tracking-tight">
-              🔥 <span className="text-amber-400">{count}</span> Players Already Registered!
+
+          <div className="flex items-baseline gap-1.5 mt-0.5 truncate">
+            <span className="text-base sm:text-xl font-black text-white tracking-tight truncate">
+              <span className="text-amber-300">{count}</span> Players Registered
             </span>
           </div>
         </div>
       </div>
 
-      {/* Right: Refresh button and status */}
-      <div className="flex items-center gap-2 text-xs text-slate-400">
-
-        <button
-          type="button"
-          onClick={fetchLiveCount}
-          disabled={isRefreshing}
-          className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.12] text-slate-200 hover:text-white transition-all flex items-center gap-1.5 text-[11px] font-bold"
-          title="Refresh Live Count"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${isRefreshing ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">Refresh</span>
-        </button>
-      </div>
-
+      {/* Right: Sleek Refresh Pill */}
+      <button
+        type="button"
+        onClick={fetchLiveCount}
+        disabled={isRefreshing}
+        className="shrink-0 p-2.5 sm:px-3 sm:py-2 rounded-xl glass-pill hover:bg-white/[0.14] text-slate-200 hover:text-white transition-all flex items-center gap-1.5 text-[11px] font-bold active:scale-95"
+        title="Refresh Live Count"
+        aria-label="Refresh Live Count"
+      >
+        <RefreshCw className={`w-3.5 h-3.5 text-amber-300 ${isRefreshing ? 'animate-spin' : ''}`} />
+        <span className="hidden sm:inline">Refresh</span>
+      </button>
     </div>
   );
 };

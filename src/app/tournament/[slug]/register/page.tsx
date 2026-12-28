@@ -560,23 +560,24 @@ export default function TournamentRegistrationPage() {
           />
         </div>
 
-        {/* View Toggle Bar (Register Form vs Registered Players Pool) */}
-        <div id="registration-section" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6 glass-card p-2.5 rounded-2xl">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+        {/* View Toggle Bar (Register Form vs Registered Players Pool + Live Auction) */}
+        <div id="registration-section" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 mb-4 glass-card p-2 rounded-2xl">
+          {/* Segmented 2-col Primary Tabs */}
+          <div className="grid grid-cols-2 sm:flex items-center gap-1.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => {
                 setActiveView('register');
                 setActiveMobileTab('form');
               }}
-              className={`px-5 py-3 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg ${
+              className={`px-3 sm:px-5 py-2.5 rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
                 activeView === 'register'
-                  ? 'bg-amber-400 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.4)] ring-2 ring-amber-300'
-                  : 'bg-slate-950 text-slate-300 hover:text-white border border-slate-800'
+                  ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.35)]'
+                  : 'glass-pill text-slate-300 hover:text-white hover:bg-white/[0.12]'
               }`}
             >
-              <UserPlus className="w-4 h-4" />
-              <span>Register as Player</span>
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Register</span>
             </button>
 
             <button
@@ -585,60 +586,58 @@ export default function TournamentRegistrationPage() {
                 setActiveView('players');
                 fetchRegisteredPlayers();
               }}
-              className={`px-5 py-3 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg ${
+              className={`px-3 sm:px-5 py-2.5 rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
                 activeView === 'players'
-                  ? 'bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_20px_rgba(6,182,212,0.4)] ring-2 ring-cyan-300'
-                  : 'bg-slate-950 text-slate-300 hover:text-white border border-slate-800'
+                  ? 'bg-gradient-to-r from-cyan-400 to-blue-400 text-slate-950 shadow-[0_0_20px_rgba(56,189,248,0.35)]'
+                  : 'glass-pill text-slate-300 hover:text-white hover:bg-white/[0.12]'
               }`}
             >
-              <Users className="w-4 h-4" />
-              <span>View All Added Players ({registeredPlayers.length})</span>
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Players ({registeredPlayers.length})</span>
             </button>
           </div>
 
-          {/* Quick Access to Live Auction Arena */}
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/auction/${slug}/live`}
-              target="_blank"
-              className="px-4 py-3 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 bg-gradient-to-r from-rose-500/20 via-amber-500/20 to-emerald-500/20 text-amber-300 border border-amber-500/40 hover:border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)] hover:scale-[1.02] active:scale-95"
-            >
-              <Radio className="w-4 h-4 text-rose-400 animate-pulse" />
-              <span>Watch Live Auction</span>
-            </Link>
-          </div>
+          {/* Full-width on mobile / sleek right CTA on desktop for Live Auction */}
+          <Link
+            href={`/auction/${slug}/live`}
+            target="_blank"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 bg-gradient-to-r from-rose-500/20 via-amber-500/15 to-emerald-500/20 text-amber-200 border border-amber-400/35 hover:border-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.15)] active:scale-[0.98]"
+          >
+            <Radio className="w-3.5 h-3.5 text-rose-400 animate-pulse shrink-0" />
+            <span>Watch Live Auction</span>
+          </Link>
         </div>
 
         {/* View 1: Registration Form + Live Card Preview */}
         {activeView === 'register' && (
           <>
-            {/* Mobile Tab Switcher */}
-            <div className="lg:hidden sticky top-16 z-30 bg-[#080d1a]/95 backdrop-blur-xl border-b border-slate-800/80 px-4 py-2.5 mb-6">
-              <div className="flex items-center gap-1.5 bg-slate-950 p-1.5 rounded-2xl border border-slate-800 shadow-xl max-w-md mx-auto">
+            {/* Sleek Floating Liquid-Glass Mobile Switcher */}
+            <div className="lg:hidden sticky top-[68px] z-30 mb-4">
+              <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl glass-card shadow-[0_12px_32px_rgba(0,0,0,0.65)]">
                 <button
                   type="button"
                   onClick={() => setActiveMobileTab('form')}
-                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+                  className={`py-2 px-3 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
                     activeMobileTab === 'form'
-                      ? 'bg-amber-400 text-slate-950 shadow-md font-black'
-                      : 'text-slate-400 hover:text-white font-bold'
+                      ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow-md'
+                      : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  <Users className="w-4 h-4" />
-                  <span>Registration Form</span>
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Fill Form</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveMobileTab('preview')}
-                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+                  className={`py-2 px-3 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
                     activeMobileTab === 'preview'
-                      ? 'bg-emerald-400 text-slate-950 shadow-md font-black'
-                      : 'text-slate-400 hover:text-white font-bold'
+                      ? 'bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 shadow-md'
+                      : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  <Eye className="w-4 h-4" />
-                  <span>Live Card Preview</span>
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Live Pass</span>
                 </button>
               </div>
             </div>

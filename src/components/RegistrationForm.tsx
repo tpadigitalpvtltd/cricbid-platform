@@ -172,73 +172,87 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
   // Check section completion
   const isSection1Complete = Boolean(formData.fullName.trim() && formData.phone.trim() && formData.age && formData.photoUrl);
   const isSection2Complete = Boolean(
+    isSection1Complete &&
     formData.role &&
     formData.battingStyle &&
     (formData.role === 'Pure Batsman' || (formData.bowlingStyle && formData.bowlingStyle !== 'None'))
   );
 
   return (
-    <form onSubmit={validateAndSubmit} className="space-y-6">
+    <form onSubmit={validateAndSubmit} className="space-y-5">
       
-      {/* Step Progress Header */}
-      <div className="glass-card rounded-2xl p-3 sm:p-4">
-        <div className="grid grid-cols-4 gap-2 text-center">
-          
-          <div className="flex flex-col items-center">
+      {/* Pro Connected Step Progress Bar (Mobile + Desktop) */}
+      <div className="glass-card rounded-2xl px-3 py-3 sm:px-5 sm:py-4">
+        <div className="relative grid grid-cols-4 gap-1 text-center">
+          {/* Connecting Progress Line */}
+          <div className="absolute top-3.5 left-[12.5%] right-[12.5%] h-[2px] bg-white/10 -z-0">
             <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all ${
-                isSection1Complete
-                  ? 'bg-emerald-400 text-slate-950 shadow-[0_0_12px_rgba(16,232,123,0.5)]'
-                  : 'bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
-              }`}
-            >
-              {isSection1Complete ? <Check className="w-4 h-4 stroke-[3]" /> : '1'}
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 mt-1 hidden sm:block">
-              Player Info
-            </span>
-          </div>
-
-          <div className="flex flex-col items-center">
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all ${
-                isSection2Complete
-                  ? 'bg-emerald-400 text-slate-950 shadow-[0_0_12px_rgba(16,232,123,0.5)]'
+              className="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-cyan-400 transition-all duration-500 rounded-full"
+              style={{
+                width: isSection2Complete
+                  ? formData.stats.trim()
+                    ? '100%'
+                    : '66%'
                   : isSection1Complete
-                  ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
-                  : 'bg-slate-800 text-slate-400 border border-slate-700'
-              }`}
-            >
-              {isSection2Complete ? <Check className="w-4 h-4 stroke-[3]" /> : '2'}
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 mt-1 hidden sm:block">
-              Cricket Role
-            </span>
+                  ? '33%'
+                  : '0%',
+              }}
+            />
           </div>
 
-          <div className="flex flex-col items-center">
+          <div className="flex flex-col items-center relative z-10">
             <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all ${
-                formData.stats.trim()
-                  ? 'bg-emerald-400 text-slate-950 shadow-[0_0_12px_rgba(16,232,123,0.5)]'
-                  : isSection2Complete
-                  ? 'bg-slate-700 text-white'
-                  : 'bg-slate-800 text-slate-400 border border-slate-700'
+              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[11px] font-black transition-all ${
+                isSection1Complete
+                  ? 'bg-emerald-400 text-slate-950 shadow-[0_0_14px_rgba(16,232,123,0.5)]'
+                  : 'bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.45)]'
               }`}
             >
-              {formData.stats.trim() ? <Check className="w-4 h-4 stroke-[3]" /> : '3'}
+              {isSection1Complete ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '1'}
             </div>
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 mt-1 hidden sm:block">
-              Experience
+            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-200 mt-1.5">
+              Identity
             </span>
           </div>
 
-          <div className="flex flex-col items-center">
-            <div className="w-8 h-8 rounded-full bg-slate-800 text-amber-400 border border-amber-400/40 flex items-center justify-center text-xs font-black">
-              {isFree ? <Zap className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+          <div className="flex flex-col items-center relative z-10">
+            <div
+              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[11px] font-black transition-all ${
+                isSection2Complete
+                  ? 'bg-emerald-400 text-slate-950 shadow-[0_0_14px_rgba(16,232,123,0.5)]'
+                  : isSection1Complete
+                  ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.45)]'
+                  : 'bg-slate-900/90 text-slate-400 border border-white/15'
+              }`}
+            >
+              {isSection2Complete ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '2'}
             </div>
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 mt-1 hidden sm:block">
-              {isFree ? 'Free Pass' : 'Pay & Pass'}
+            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-300 mt-1.5">
+              Role
+            </span>
+          </div>
+
+          <div className="flex flex-col items-center relative z-10">
+            <div
+              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[11px] font-black transition-all ${
+                formData.stats.trim()
+                  ? 'bg-emerald-400 text-slate-950 shadow-[0_0_14px_rgba(16,232,123,0.5)]'
+                  : 'bg-slate-900/90 text-slate-400 border border-white/15'
+              }`}
+            >
+              {formData.stats.trim() ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '3'}
+            </div>
+            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-300 mt-1.5">
+              Stats
+            </span>
+          </div>
+
+          <div className="flex flex-col items-center relative z-10">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-900/90 text-amber-300 border border-amber-400/40 flex items-center justify-center text-[11px] font-black">
+              {isFree ? <Zap className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+            </div>
+            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-300/90 mt-1.5">
+              {isFree ? 'Pass' : 'Confirm'}
             </span>
           </div>
 
@@ -246,39 +260,41 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
       </div>
 
       {/* SECTION 1: Player Identity & Photo */}
-      <div className="relative rounded-3xl glass-card p-5 sm:p-7">
-        <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
+      <div className="relative rounded-3xl glass-card p-4 sm:p-6">
+        <div className="flex items-center justify-between pb-3.5 mb-5 border-b border-white/10">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-slate-950 font-black shadow-lg">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-300 flex items-center justify-center text-slate-950 font-black text-sm shadow-lg shrink-0">
                 1
               </div>
               <div>
-                <h3 className="text-base font-black uppercase tracking-tight text-white font-sans">
-                  Player Identity & Passport Photo
+                <h3 className="text-[15px] sm:text-base font-black uppercase tracking-tight text-white">
+                  Player Identity & Photo
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Official name and photo as required for your digital player pass
+                <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
+                  Official details printed on your digital player pass
                 </p>
               </div>
             </div>
 
             {isSection1Complete && (
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-black text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Ready
+              <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-300 bg-emerald-500/15 px-2.5 py-1 rounded-full border border-emerald-400/30 shrink-0">
+                <CheckCircle2 className="w-3 h-3" /> Ready
               </span>
             )}
           </div>
 
-          {/* Luxury Photo Uploader Box */}
-          <div className="mb-6" id="field-photo">
-            <label className="block text-xs font-black uppercase tracking-wider text-slate-200 mb-2.5 flex items-center justify-between">
-              <span>
-                Player Passport Photo <span className="text-rose-400 font-black">* (Mandatory / जरूरी)</span>
+          {/* Sleek Compact Horizontal Photo Uploader */}
+          <div className="mb-5" id="field-photo">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                Passport Photo <span className="text-amber-400">*</span>
+              </label>
+              <span className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30 text-rose-300 text-[10px] font-bold">
+                Mandatory / ज़रूरी
               </span>
-              <span className="text-[10px] text-amber-400 font-semibold">Required for Auction Entry</span>
-            </label>
+            </div>
 
-            <div className={`flex flex-col sm:flex-row items-center gap-5 p-4 sm:p-5 rounded-2xl border transition-all ${
+            <div className={`flex flex-row items-center gap-4 p-3.5 sm:p-4 rounded-2xl border transition-all ${
               errors.photo
                 ? 'border-rose-500 bg-rose-950/25 shadow-[0_0_24px_rgba(244,63,94,0.28)]'
                 : 'glass-surface hover:border-white/25'
@@ -286,8 +302,8 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
               
               {/* Photo Avatar Frame */}
               <div className="relative group shrink-0">
-                <div className="w-24 h-24 rounded-2xl p-[3px] bg-gradient-to-tr from-amber-400 via-yellow-300 to-emerald-400 shadow-[0_0_20px_rgba(245,158,11,0.25)]">
-                  <div className="w-full h-full rounded-[13px] bg-slate-900 overflow-hidden flex items-center justify-center relative">
+                <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl p-[2px] bg-gradient-to-tr from-amber-400 via-yellow-300 to-emerald-400 shadow-[0_0_18px_rgba(245,158,11,0.25)]">
+                  <div className="w-full h-full rounded-[14px] bg-slate-950/90 overflow-hidden flex items-center justify-center relative">
                     {formData.photoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -296,13 +312,13 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <User className="w-10 h-10 text-slate-600" />
+                      <User className="w-8 h-8 text-slate-500" />
                     )}
 
                     {isCompressing && (
                       <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center text-amber-400">
-                        <div className="w-6 h-6 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mb-1"></div>
-                        <span className="text-[9px] font-black uppercase">Compressing</span>
+                        <div className="w-5 h-5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mb-1"></div>
+                        <span className="text-[8px] font-black uppercase">Wait</span>
                       </div>
                     )}
                   </div>
@@ -312,16 +328,16 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                   <button
                     type="button"
                     onClick={removePhoto}
-                    className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg transition-transform active:scale-95"
+                    className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg transition-transform active:scale-95"
                     title="Remove Photo"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-3 h-3" />
                   </button>
                 )}
               </div>
 
               {/* Action Buttons & Helpers */}
-              <div className="flex-1 text-center sm:text-left">
+              <div className="flex-1 min-w-0 text-left">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -331,30 +347,30 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                   id="player-photo-input"
                 />
 
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isCompressing}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 text-xs font-black uppercase tracking-wider shadow-lg transition-all transform active:scale-95 flex items-center gap-2"
+                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 text-[11px] sm:text-xs font-black uppercase tracking-wider shadow-[0_0_20px_rgba(245,158,11,0.3)] transition-all transform active:scale-95 flex items-center gap-1.5"
                   >
-                    <Camera className="w-4 h-4" />
-                    <span>{formData.photoUrl ? 'Change Photo' : 'Select Photo from Phone'}</span>
+                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                    <span>{formData.photoUrl ? 'Change Photo' : 'Upload Photo'}</span>
                   </button>
 
                   {formData.photoUrl && (
-                    <span className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" /> Photo Attached
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-bold inline-flex items-center gap-1">
+                      <Sparkles className="w-3 h-3" /> Attached
                     </span>
                   )}
                 </div>
 
-                <p className="text-xs text-slate-400 mt-2">
-                  Upload a clear selfie or passport photo for your pass.
+                <p className="text-[11px] text-slate-400 mt-1.5 leading-snug">
+                  Clear selfie or passport photo for live auction screen.
                 </p>
                 {errors.photo && (
-                  <div className="flex items-center gap-2 text-xs text-rose-400 font-bold mt-2.5 bg-rose-500/10 border border-rose-500/30 px-3 py-2 rounded-xl">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  <div className="flex items-center gap-1.5 text-[11px] text-rose-300 font-bold mt-2 bg-rose-500/15 border border-rose-400/30 px-2.5 py-1.5 rounded-xl">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
                     <span>{errors.photo}</span>
                   </div>
                 )}
@@ -456,7 +472,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
               </div>
 
               {/* Quick Age Select Chips */}
-              <div className="flex items-center gap-1 mt-1.5 overflow-x-auto scrollbar-none">
+              <div className="flex flex-wrap items-center gap-1.5 mt-2">
                 {quickAgeOptions.map((qAge) => (
                   <button
                     type="button"
@@ -482,8 +498,8 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
         </div>
 
       {/* SECTION 2: Cricket Role & Playing Specialization */}
-      <div className="relative rounded-3xl glass-card p-5 sm:p-7">
-        <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
+      <div className="relative rounded-3xl glass-card p-4 sm:p-6">
+        <div className="flex items-center justify-between pb-3.5 mb-5 border-b border-white/10">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-black shadow-lg">
                 2
@@ -586,8 +602,8 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
         </div>
 
       {/* SECTION 3: Career Achievements & Quick Tags */}
-      <div className="relative rounded-3xl glass-card p-5 sm:p-7">
-        <div className="flex items-center gap-3 pb-4 mb-4 border-b border-slate-800">
+      <div className="relative rounded-3xl glass-card p-4 sm:p-6">
+        <div className="flex items-center gap-3 pb-3.5 mb-4 border-b border-white/10">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-400 flex items-center justify-center text-slate-950 font-black shadow-lg">
               3
             </div>

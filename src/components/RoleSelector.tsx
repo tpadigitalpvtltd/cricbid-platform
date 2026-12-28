@@ -85,7 +85,7 @@ export const RoleSelector: React.FC<RoleSelectorProps> = ({
         <span className="text-[11px] text-slate-400 font-medium">Select 1 Role</span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
         {ROLES.map((role) => {
           const isSelected = selectedRole === role.id;
           return (
@@ -93,9 +93,9 @@ export const RoleSelector: React.FC<RoleSelectorProps> = ({
               type="button"
               key={role.id}
               onClick={() => onChange(role.id)}
-              className={`relative flex flex-col items-start p-4 rounded-2xl border text-left transition-all duration-200 group overflow-hidden ${
+              className={`relative flex flex-col items-start p-3 sm:p-3.5 rounded-2xl border text-left transition-all duration-200 group overflow-hidden ${
                 isSelected
-                  ? 'border-amber-300/65 bg-gradient-to-br from-amber-400/20 via-white/[0.08] to-slate-900/60 backdrop-blur-xl shadow-[0_12px_32px_-8px_rgba(245,158,11,0.35),inset_0_1px_0_rgba(255,255,255,0.3)] -translate-y-0.5'
+                  ? 'border-amber-300/70 bg-gradient-to-br from-amber-400/20 via-white/[0.08] to-slate-900/60 backdrop-blur-xl shadow-[0_10px_28px_-8px_rgba(245,158,11,0.35),inset_0_1px_0_rgba(255,255,255,0.3)] -translate-y-0.5'
                   : 'glass-surface hover:bg-white/[0.09] hover:border-white/25 hover:-translate-y-0.5'
               }`}
             >
@@ -106,42 +106,35 @@ export const RoleSelector: React.FC<RoleSelectorProps> = ({
                 }`}
               />
 
-              <div className="flex items-center justify-between w-full mb-2.5">
+              <div className="flex items-center justify-between w-full mb-2">
                 <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-all shrink-0 ${
                     isSelected
-                      ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 shadow-[0_0_18px_rgba(245,158,11,0.5)]'
+                      ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 shadow-[0_0_16px_rgba(245,158,11,0.5)]'
                       : 'bg-white/[0.07] border border-white/10 text-slate-300 group-hover:text-amber-300 group-hover:bg-white/[0.12]'
                   }`}
                 >
                   {role.icon}
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full tracking-wider ${
-                      isSelected
-                        ? 'bg-amber-400/20 text-amber-200 border border-amber-300/40'
-                        : 'bg-white/[0.07] text-slate-300 border border-white/10'
-                    }`}
-                  >
+                {isSelected ? (
+                  <CheckCircle2 className="w-4 h-4 text-amber-300 fill-amber-400/20 shrink-0" />
+                ) : (
+                  <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full tracking-wider bg-white/[0.06] text-slate-400 border border-white/10">
                     {role.badge}
                   </span>
-                  {isSelected && (
-                    <CheckCircle2 className="w-4 h-4 text-amber-300 fill-amber-400/20" />
-                  )}
-                </div>
+                )}
               </div>
 
               <h4
-                className={`text-sm font-bold tracking-tight transition-colors ${
+                className={`text-xs sm:text-[13px] font-extrabold tracking-tight leading-snug transition-colors ${
                   isSelected ? 'text-white' : 'text-slate-100 group-hover:text-white'
                 }`}
               >
                 {role.title}
               </h4>
 
-              <p className="text-[11px] text-slate-300/80 mt-1 line-clamp-2 leading-relaxed">
+              <p className="text-[10px] sm:text-[11px] text-slate-400 mt-1 line-clamp-2 leading-snug">
                 {role.tagline}
               </p>
             </button>
