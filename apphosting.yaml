@@ -16,6 +16,10 @@ env:
     value: rzp_live_TlrysnDtv6awCC
     availability:
       - RUNTIME
+  - variable: RAZORPAY_KEY_SECRET
+    secret: RAZORPAY_KEY_SECRET
+    availability:
+      - RUNTIME
   - variable: NEXT_PUBLIC_ADMIN_PIN
     value: Shoaib@55
     availability:
