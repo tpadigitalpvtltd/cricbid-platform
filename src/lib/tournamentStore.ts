@@ -87,6 +87,8 @@ function mapDbTournamentToModel(row: any): Tournament {
     googleSheetUrl: row.google_sheet_url || '',
     organizerName: row.organizer_name || 'Tournament Host',
     organizerContact: row.organizer_contact || '',
+    razorpayKeyId: row.razorpay_key_id || undefined,
+    razorpayKeySecret: row.razorpay_key_secret || undefined,
     registeredCount: Number(row.registered_count) || 0,
     createdAt: row.created_at || new Date().toISOString(),
   };
@@ -283,7 +285,7 @@ export async function getTournamentBySlugAsync(slug: string): Promise<Tournament
     // 1 single doc read (instead of scanning all 122+ players on every tournament lookup!)
     const tQuery = supabase
       .from('tournaments')
-      .select('id, slug, title, tagline, city, venue, banner_url, registration_deadline, auction_date, is_paid, entry_fee, organizer_name, organizer_contact, registered_count, created_at')
+      .select('id, slug, title, tagline, city, venue, banner_url, registration_deadline, auction_date, is_paid, entry_fee, organizer_name, organizer_contact, razorpay_key_id, razorpay_key_secret, registered_count, created_at')
       .ilike('slug', cleanSlug)
       .maybeSingle();
 
@@ -437,6 +439,8 @@ export async function updateTournamentAsync(
   if (updates.googleSheetUrl !== undefined) dbUpdates.google_sheet_url = updates.googleSheetUrl;
   if (updates.organizerName !== undefined) dbUpdates.organizer_name = updates.organizerName;
   if (updates.organizerContact !== undefined) dbUpdates.organizer_contact = updates.organizerContact;
+  if (updates.razorpayKeyId !== undefined) dbUpdates.razorpay_key_id = updates.razorpayKeyId;
+  if (updates.razorpayKeySecret !== undefined) dbUpdates.razorpay_key_secret = updates.razorpayKeySecret;
   if (updates.registeredCount !== undefined) dbUpdates.registered_count = Number(updates.registeredCount) || 0;
 
   let updatedRecord: Tournament | null = null;
