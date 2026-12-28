@@ -8,7 +8,7 @@ export async function POST(
   try {
     const slug = params.slug;
     const body = await request.json().catch(() => ({}));
-    const { teamId, amount, secretPin, clientSync } = body;
+    const { teamId, amount, playerId, secretPin, clientSync } = body;
 
     if (!slug) {
       return NextResponse.json({ success: false, error: 'Tournament slug is required' }, { status: 400 });
@@ -22,6 +22,7 @@ export async function POST(
       slug,
       teamId,
       amount,
+      playerId,
       secretPin,
       clientSync,
     });

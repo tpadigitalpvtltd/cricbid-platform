@@ -1201,6 +1201,7 @@ export default function AuctioneerControllerPage() {
         body: JSON.stringify({
           teamId,
           amount,
+          playerId: stateRef.current?.currentPlayer?.registrationId || stateRef.current?.room?.currentPlayerId || undefined,
         }),
       });
 

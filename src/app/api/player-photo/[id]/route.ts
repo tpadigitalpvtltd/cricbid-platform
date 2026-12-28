@@ -111,46 +111,30 @@ export async function GET(
       }
     }
 
-    // 3. Fetch photo_url from Supabase REST index ONLY if circuit breaker is healthy (prevents 6-connection browser queue stall)
+    // 3. Fetch photo_url directly from Google Cloud Firestore (1 fast doc read, cached 1h in memory + 24h in browser)
     if (!photoUrl && isSupabaseHealthy()) {
-      const sbUrl =
-        process.env.SUPABASE_URL ||
-        process.env.NEXT_PUBLIC_SUPABASE_URL ||
-        'https://dbakxdpudmfhrnhgyglq.supabase.co';
-      const sbKey =
-        process.env.SUPABASE_SERVICE_ROLE_KEY ||
-        process.env.SUPABASE_SECRET_KEY ||
-        process.env.SUPABASE_ANON_KEY ||
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-        '';
-      if (sbUrl && sbKey) {
-        try {
-          const restRes = await fetch(
-            `${sbUrl}/rest/v1/players?registration_id=eq.${encodeURIComponent(registrationId.toUpperCase())}&select=photo_url&limit=1`,
-            {
-              headers: {
-                apikey: sbKey,
-                Authorization: `Bearer ${sbKey}`,
-              },
-              signal: AbortSignal.timeout(700),
-            }
-          );
-          if (restRes.ok) {
-            const rows = await restRes.json();
-            const candidate = rows?.[0]?.photo_url?.trim?.();
-            if (candidate && !candidate.startsWith('/api/player-photo/')) {
-              photoUrl = candidate;
-              try {
-                updatePlayer(registrationId, { photoUrl: candidate });
-              } catch {}
-            }
-          } else if (restRes.status >= 500) {
-            tripSupabaseCircuitBreaker();
-          }
-        } catch {
-          tripSupabaseCircuitBreaker();
+      try {
+        const { data, error } = await supabase
+          .from('players')
+          .select('photo_url')
+          .eq('registration_id', registrationId)
+          .maybeSingle();
+        let candidate = !error ? data?.photo_url?.trim?.() : '';
+        if (!candidate) {
+          const { data: upperData } = await supabase
+            .from('players')
+            .select('photo_url')
+            .ilike('registration_id', registrationId)
+            .maybeSingle();
+          candidate = upperData?.photo_url?.trim?.() || '';
         }
-      }
+        if (candidate && !candidate.startsWith('/api/player-photo/')) {
+          photoUrl = candidate;
+          try {
+            updatePlayer(registrationId, { photoUrl: candidate });
+          } catch {}
+        }
+      } catch {}
     }
 
     if (!photoUrl) {

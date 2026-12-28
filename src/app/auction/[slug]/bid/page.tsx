@@ -196,9 +196,15 @@ export default function MobileBiddingPage() {
   }, [slug]);
 
   const fetchState = async () => {
-    if (!slug) return;
+    if (!slug || isFetchingBidRef.current) return;
+    isFetchingBidRef.current = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
-      const res = await fetch(`/api/auction/${slug}?view=bid&t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch(`/api/auction/${slug}?view=bid&t=${Date.now()}`, {
+        cache: 'no-store',
+        signal: controller?.signal,
+      });
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.state) {
@@ -214,20 +220,22 @@ export default function MobileBiddingPage() {
         }
       }
     } catch (e) {
-      console.error('Fetch error:', e);
+      // Quietly recover on transient abort/network hiccup
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      isFetchingBidRef.current = false;
       setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchState();
-    // 1500ms lightweight fallback polling
+    // 2000ms serialized polling (never overlaps -> zero HTTP/2 saturation)
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && !document.hidden) {
         fetchState();
       }
-    }, 1500);
+    }, 2000);
     return () => clearInterval(interval);
   }, [slug, currentTeam?.id]);
 
@@ -397,6 +405,7 @@ export default function MobileBiddingPage() {
         body: JSON.stringify({
           teamId: currentTeam.id,
           amount,
+          playerId: state?.currentPlayer?.registrationId || state?.room?.currentPlayerId || undefined,
         }),
       });
 

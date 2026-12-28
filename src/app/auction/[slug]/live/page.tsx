@@ -188,12 +188,12 @@ export default function MobileSpectatorLivePage() {
 
   useEffect(() => {
     fetchState();
-    // 700ms lightweight fallback polling
+    // 2000ms steady fallback polling (prevents HTTP/2 saturation)
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && !document.hidden) {
         fetchState();
       }
-    }, 700);
+    }, 2000);
     return () => clearInterval(interval);
   }, [slug]);
 

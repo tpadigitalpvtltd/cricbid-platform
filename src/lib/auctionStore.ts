@@ -589,7 +589,7 @@ export async function getAuctionRoom(slug: string): Promise<AuctionRoom> {
         last_action: newRoom.lastAction,
         last_action_timestamp: newRoom.lastActionTimestamp,
         updated_at: newRoom.updatedAt,
-      }), 550).catch(() => ({ error: 'timeout' }));
+      }), 6000).catch(() => ({ error: 'timeout' }));
     } catch (e) {}
   }
 
@@ -628,7 +628,7 @@ export async function saveAuctionRoom(room: AuctionRoom): Promise<AuctionRoom> {
           last_action_timestamp: room.lastActionTimestamp,
           updated_at: room.updatedAt,
         }),
-        550
+        6000
       ).catch(() => {});
     } catch (err) {}
   }
@@ -644,17 +644,19 @@ export async function getTournamentTeams(slug: string): Promise<TournamentTeam[]
   const local = readLocalData();
   const cachedTeams = local.teams[cleanSlug];
 
-  // 1. Return local memory/disk teams immediately in 0ms if available
-  const memTeams = TEAMS_CACHE[cleanSlug];
-  if (memTeams && memTeams.data && memTeams.data.length > 0) {
-    return memTeams.data;
-  }
-  if (cachedTeams && cachedTeams.length > 0) {
-    TEAMS_CACHE[cleanSlug] = { data: cachedTeams, timestamp: Date.now() };
-    return cachedTeams;
+  // 1. On local single-process dev, return memory/disk immediately in 0ms
+  if (!isServerless) {
+    const memTeams = TEAMS_CACHE[cleanSlug];
+    if (memTeams && memTeams.data && memTeams.data.length > 0) {
+      return memTeams.data;
+    }
+    if (cachedTeams && cachedTeams.length > 0) {
+      TEAMS_CACHE[cleanSlug] = { data: cachedTeams, timestamp: Date.now() };
+      return cachedTeams;
+    }
   }
 
-  // 2. Try Supabase with fast timeout only if local has no teams
+  // 2. On serverless (multi-lambda), ALWAYS fetch fresh from Google Firestore so purses & counts never desync!
   if (isSupabaseHealthy()) {
     try {
       const query = supabase
@@ -663,22 +665,22 @@ export async function getTournamentTeams(slug: string): Promise<TournamentTeam[]
         .ilike('tournament_slug', cleanSlug)
         .order('created_at', { ascending: true });
 
-      const { data, error } = await withTimeout(query, 650);
+      const { data, error } = await withTimeout(query, 5000);
 
       if (!error && Array.isArray(data) && data.length > 0) {
-        const teams = data.map((t) => ({
+        const teams = data.map((t: any) => ({
           id: t.id,
           tournamentId: t.tournament_id,
           tournamentSlug: t.tournament_slug,
           name: t.name,
           shortName: t.short_name,
           logoUrl: t.logo_url || '',
-          color: t.color || '#f59e0b',
+          color: t.color || t.primary_color || '#f59e0b',
           totalPurse: Number(t.total_purse) || 100000,
-          remainingPurse: Number(t.remaining_purse) || 100000,
-          secretPin: String(t.secret_pin || '1111'),
-          maxPlayers: Number(t.max_players) || 15,
-          boughtPlayersCount: Number(t.bought_players_count) || 0,
+          remainingPurse: Number(t.remaining_purse ?? t.total_purse ?? 100000),
+          secretPin: String(t.secret_pin || t.access_pin || '1111'),
+          maxPlayers: Number(t.max_players ?? t.max_squad_size) || 15,
+          boughtPlayersCount: Number(t.bought_players_count ?? t.players_bought) || 0,
           createdAt: t.created_at,
         }));
         local.teams[cleanSlug] = teams;
@@ -688,6 +690,10 @@ export async function getTournamentTeams(slug: string): Promise<TournamentTeam[]
         return teams;
       }
     } catch (err) {}
+  }
+
+  if (cachedTeams && cachedTeams.length > 0) {
+    return cachedTeams;
   }
 
   // 3. Fallback to default seed teams (guarantees teams are NEVER 0!)
@@ -713,7 +719,7 @@ export async function deleteTournamentTeam(slug: string, teamId: string): Promis
   }
   if (isSupabaseHealthy()) {
     try {
-      await withTimeout(supabase.from('tournament_teams').delete().eq('id', teamId), 550).catch(() => {});
+      await withTimeout(supabase.from('tournament_teams').delete().eq('id', teamId), 6000).catch(() => {});
     } catch (e) {}
   }
 }
@@ -747,7 +753,7 @@ export async function saveTournamentTeams(slug: string, teams: TournamentTeam[])
       }));
 
       // Single bulk upsert instead of sequential loop!
-      await withTimeout(supabase.from('tournament_teams').upsert(records), 550).catch(() => ({ error: 'timeout' }));
+      await withTimeout(supabase.from('tournament_teams').upsert(records), 6000).catch(() => ({ error: 'timeout' }));
     }
   } catch (e) {
     console.error('saveTournamentTeams error:', e);
@@ -761,7 +767,7 @@ export async function getAuctionBids(slug: string, limit = 20): Promise<AuctionB
   const cleanSlug = slug.toLowerCase();
   const local = readLocalData();
   const localBids = local.bids[cleanSlug];
-  if (Array.isArray(localBids) && localBids.length > 0) {
+  if (!isServerless && Array.isArray(localBids) && localBids.length > 0) {
     return localBids.slice(0, limit);
   }
 
@@ -773,10 +779,10 @@ export async function getAuctionBids(slug: string, limit = 20): Promise<AuctionB
         .ilike('tournament_slug', cleanSlug)
         .order('created_at', { ascending: false })
         .limit(limit);
-      const { data, error } = await withTimeout(bidsQuery, 650);
+      const { data, error } = await withTimeout(bidsQuery, 5000);
 
       if (!error && Array.isArray(data)) {
-        return data.map((b) => ({
+        const mapped = data.map((b: any) => ({
           id: b.id,
           auctionId: b.auction_id,
           tournamentSlug: b.tournament_slug,
@@ -788,6 +794,8 @@ export async function getAuctionBids(slug: string, limit = 20): Promise<AuctionB
           amount: Number(b.amount),
           createdAt: b.created_at,
         }));
+        local.bids[cleanSlug] = mapped;
+        return mapped;
       }
     } catch (err) {}
   }
@@ -818,7 +826,7 @@ export async function recordAuctionBid(bid: AuctionBid): Promise<void> {
         team_logo_url: bid.teamLogoUrl || '',
         amount: bid.amount,
         created_at: bid.createdAt,
-      }), 550).catch(() => ({ error: 'timeout' }));
+      }), 6000).catch(() => ({ error: 'timeout' }));
     } catch (err) {}
   }
 }
@@ -831,22 +839,23 @@ export async function getAuctionPlayerStates(slug: string): Promise<Record<strin
   const local = readLocalData();
   const localStates = local.playerStates[cleanSlug] || {};
 
-  // If local already has player states, return immediately in 0ms so SOLD/UNSOLD states never lag or revert!
-  if (Object.keys(localStates).length > 0) {
+  // On local single-process dev, return immediately in 0ms
+  if (!isServerless && Object.keys(localStates).length > 0) {
     return localStates;
   }
 
+  // On serverless (multi-lambda), ALWAYS read authoritative SOLD/UNSOLD states from Google Firestore!
   if (isSupabaseHealthy()) {
     try {
       const pStateQuery = supabase
         .from('auction_players')
         .select('*')
         .ilike('tournament_slug', cleanSlug);
-      const { data, error } = await withTimeout(pStateQuery, 650);
+      const { data, error } = await withTimeout(pStateQuery, 5000);
 
-      if (!error && Array.isArray(data) && data.length > 0) {
+      if (!error && Array.isArray(data)) {
         const map: Record<string, AuctionPlayerState> = {};
-        data.forEach((p) => {
+        data.forEach((p: any) => {
           map[p.player_id] = {
             playerId: p.player_id,
             tournamentSlug: p.tournament_slug,
@@ -859,9 +868,9 @@ export async function getAuctionPlayerStates(slug: string): Promise<Record<strin
             updatedAt: p.updated_at,
           };
         });
-        local.playerStates[cleanSlug] = { ...map, ...localStates };
+        local.playerStates[cleanSlug] = map;
         saveLocalData(local);
-        return local.playerStates[cleanSlug];
+        return map;
       }
     } catch (err) {}
   }
@@ -892,7 +901,7 @@ export async function saveAuctionPlayerState(state: AuctionPlayerState): Promise
         sold_to_team_name: state.soldToTeamName,
         sold_to_team_logo: state.soldToTeamLogo,
         updated_at: new Date().toISOString(),
-      }), 550).catch(() => ({ error: 'timeout' }));
+      }), 6000).catch(() => ({ error: 'timeout' }));
     } catch (err) {}
   }
 }
@@ -1035,9 +1044,9 @@ export function buildFullAuctionStateSync(params: {
 export async function getFullAuctionState(slug: string): Promise<FullAuctionState | null> {
   const cleanSlug = slug.toLowerCase();
 
-  // Return fresh state from memory cache (400ms) to prevent database flooding and race conditions
+  // Return fresh state from memory cache ONLY on local single-process dev (on serverless, always read Firestore)
   const cached = AUCTION_STATE_CACHE[cleanSlug];
-  if (cached && (Date.now() - cached.timestamp < 400)) {
+  if (!isServerless && cached && (Date.now() - cached.timestamp < 400)) {
     return cached.state;
   }
 
@@ -1146,10 +1155,11 @@ export async function placeAuctionBid(params: {
   slug: string;
   teamId: string;
   amount: number;
+  playerId?: string;
   secretPin?: string;
   clientSync?: any;
 }): Promise<{ success: boolean; error?: string; state?: FullAuctionState }> {
-  const { slug, teamId, amount, secretPin } = params;
+  const { slug, teamId, amount, playerId, secretPin } = params;
   const cleanSlug = slug.toLowerCase();
 
   // NOTE: Never overwrite room.currentBid from clientSync before validating a bid,
@@ -1166,6 +1176,14 @@ export async function placeAuctionBid(params: {
 
   if (!room.currentPlayerId) {
     return { success: false, error: 'No active player in the bidding stage.' };
+  }
+
+  // STRICT PLAYER LOCK: Reject late bids meant for a previous player so they NEVER land on the next player!
+  if (playerId && room.currentPlayerId && playerId !== room.currentPlayerId) {
+    return {
+      success: false,
+      error: 'Stage already moved to the next player — late bid ignored.',
+    };
   }
 
   const team = teams.find((t) => t.id === teamId);
