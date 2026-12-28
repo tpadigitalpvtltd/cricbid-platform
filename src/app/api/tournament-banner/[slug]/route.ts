@@ -14,7 +14,7 @@ function getBannerCache() {
   return globalThis.__CRICBID_BANNER_CACHE__;
 }
 
-export function invalidateBannerCache(slug: string): void {
+function invalidateBannerCache(slug: string): void {
   const clean = String(slug || '').trim().toLowerCase();
   getBannerCache().delete(clean);
 }
