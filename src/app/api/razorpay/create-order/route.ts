@@ -45,14 +45,27 @@ export async function POST(request: Request) {
 
     const amountInPaise = Math.round(amountInINR * 100);
 
-    const keyId =
+    let keyId =
       tournament?.razorpayKeyId ||
       process.env.RAZORPAY_KEY_ID ||
       process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
 
-    const keySecret =
+    let keySecret =
       tournament?.razorpayKeySecret ||
       process.env.RAZORPAY_KEY_SECRET;
+
+    // Direct Firestore fallback if cold container cache missed razorpay_key_secret
+    if (!keySecret) {
+      try {
+        const { data: tRow } = await supabase
+          .from('tournaments')
+          .select('razorpay_key_id, razorpay_key_secret')
+          .ilike('slug', tournament.slug)
+          .maybeSingle();
+        if (tRow?.razorpay_key_secret) keySecret = tRow.razorpay_key_secret;
+        if (tRow?.razorpay_key_id) keyId = tRow.razorpay_key_id;
+      } catch {}
+    }
 
     // Check if real keys are configured
     const isConfigured = Boolean(

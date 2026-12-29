@@ -267,22 +267,10 @@ export function getTournamentBySlug(slug: string): Tournament | null {
 
 export async function getTournamentBySlugAsync(slug: string): Promise<Tournament | null> {
   const cleanSlug = slug.toLowerCase();
-  const all = readTournamentsFromFile();
-  const found = all.find((t) => t.slug.toLowerCase() === cleanSlug);
-  if (found) {
-    const localPlayers = readPlayersFromFile();
-    const count = localPlayers.filter(
-      (p) => p.tournamentSlug?.toLowerCase() === cleanSlug && p.paymentStatus !== 'PENDING_PAYMENT' && p.paymentStatus !== 'PENDING'
-    ).length;
-    return {
-      ...found,
-      registeredCount: Math.max(found.registeredCount || 0, count),
-      bannerUrl: found.bannerUrl || `/api/tournament-banner/${encodeURIComponent(found.slug)}`,
-    };
-  }
 
+  // 1. Always query Firestore FIRST (1 single doc read, cached 60s) so cold containers
+  // ALWAYS receive live banners, entry fees, and server-side Razorpay credentials!
   try {
-    // 1 single doc read (instead of scanning all 122+ players on every tournament lookup!)
     const tQuery = supabase
       .from('tournaments')
       .select('id, slug, title, tagline, city, venue, banner_url, registration_deadline, auction_date, is_paid, entry_fee, organizer_name, organizer_contact, razorpay_key_id, razorpay_key_secret, registered_count, created_at')
@@ -297,14 +285,28 @@ export async function getTournamentBySlugAsync(slug: string): Promise<Tournament
       if (!model.bannerUrl || model.bannerUrl.startsWith('data:image/')) {
         model.bannerUrl = `/api/tournament-banner/${encodeURIComponent(model.slug)}`;
       }
-      // Cache into warm memory so subsequent hits are instant
+      // Update warm memory cache
       const existingList = readTournamentsFromFile();
-      if (!existingList.some((t) => t.slug.toLowerCase() === model.slug.toLowerCase())) {
-        saveTournamentsToFile([model, ...existingList]);
-      }
+      const filtered = existingList.filter((t) => t.slug.toLowerCase() !== model.slug.toLowerCase());
+      saveTournamentsToFile([model, ...filtered]);
       return model;
     }
   } catch (err) {}
+
+  // 2. Fallback to local bundled JSON only if Firestore is unavailable
+  const all = readTournamentsFromFile();
+  const found = all.find((t) => t.slug.toLowerCase() === cleanSlug);
+  if (found) {
+    const localPlayers = readPlayersFromFile();
+    const count = localPlayers.filter(
+      (p) => p.tournamentSlug?.toLowerCase() === cleanSlug && p.paymentStatus !== 'PENDING_PAYMENT' && p.paymentStatus !== 'PENDING'
+    ).length;
+    return {
+      ...found,
+      registeredCount: Math.max(found.registeredCount || 0, count),
+      bannerUrl: found.bannerUrl || `/api/tournament-banner/${encodeURIComponent(found.slug)}`,
+    };
+  }
 
   return null;
 }
