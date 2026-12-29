@@ -183,21 +183,25 @@ export default function ProjectorAuctionPage() {
     setHammerCountdown(null);
   };
 
-  const startLocalHammerCountdown = () => {
+  const startLocalHammerCountdown = (expiresAt?: number | null) => {
     clearLocalHammerTimer();
-    setHammerCountdown(5);
-    auctionAudio.playCountdownTick(5);
+    const targetExpiry = expiresAt && expiresAt > Date.now() ? expiresAt : Date.now() + 5000;
+    const calcLeft = () => Math.max(0, Math.ceil((targetExpiry - Date.now()) / 1000));
 
-    let count = 5;
+    let lastShown = Math.min(5, Math.max(1, calcLeft()));
+    setHammerCountdown(lastShown);
+    auctionAudio.playCountdownTick(lastShown);
+
     hammerTimerRef.current = setInterval(() => {
-      count -= 1;
-      if (count <= 0) {
+      const left = calcLeft();
+      if (left <= 0) {
         clearLocalHammerTimer();
-      } else {
-        setHammerCountdown(count);
-        auctionAudio.playCountdownTick(count);
+      } else if (left !== lastShown) {
+        lastShown = left;
+        setHammerCountdown(left);
+        auctionAudio.playCountdownTick(left);
       }
-    }, 1000);
+    }, 250);
   };
 
   const handleIncomingState = (newState: FullAuctionState) => {
@@ -308,9 +312,9 @@ export default function ProjectorAuctionPage() {
       if (prevActionRef.current !== currentActionKey) {
         prevActionRef.current = currentActionKey;
 
-        // 5-Second Hammer Final Call triggered by Auctioneer
+        // 5-Second Hammer Final Call triggered by Auctioneer (synced to server UTC timerExpiresAt)
         if (effectiveState.room.lastAction === 'HAMMER_5S') {
-          startLocalHammerCountdown();
+          startLocalHammerCountdown(effectiveState.room.timerExpiresAt);
         } else if (effectiveState.room.lastAction === 'CANCEL_HAMMER' || effectiveState.room.lastAction === 'NEW_BID') {
           clearLocalHammerTimer();
         } else if (effectiveState.room.lastAction === 'SOLD' && effectiveState.currentBiddingTeam) {
@@ -518,9 +522,16 @@ export default function ProjectorAuctionPage() {
   };
 
   const isPureBatsman = currentPlayer?.role === 'Pure Batsman';
-  const playerBids = (recentBids || []).filter(
-    (b: any) => b.playerId === currentPlayer?.registrationId
-  );
+  const playerBids = (() => {
+    const seen = new Set<string>();
+    return (recentBids || []).filter((b: any) => {
+      if (!b || b.playerId !== currentPlayer?.registrationId) return false;
+      const key = b.id || `${b.teamId}_${b.amount}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  })();
 
   return (
     <div className="min-h-screen bg-[#040714] text-white flex flex-col justify-between overflow-x-hidden selection:bg-amber-400 selection:text-slate-950 font-sans relative">

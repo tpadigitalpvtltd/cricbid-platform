@@ -181,6 +181,31 @@ export default function MobileBiddingPage() {
   const [biddingLoading, setBiddingLoading] = useState(false);
   const [bidError, setBidError] = useState('');
   const [showMySquadModal, setShowMySquadModal] = useState(false);
+  const [hammerCountdown, setHammerCountdown] = useState<number | null>(null);
+
+  // Auto-dismiss bidError toast after 4.5s so late-bid rejections are always noticed cleanly
+  useEffect(() => {
+    if (!bidError) return;
+    const t = setTimeout(() => setBidError(''), 4500);
+    return () => clearTimeout(t);
+  }, [bidError]);
+
+  // Synced 5-second Final Call countdown on Owner Portal (driven by server UTC room.timerExpiresAt)
+  useEffect(() => {
+    const rm = state?.room;
+    if (!rm || rm.lastAction !== 'HAMMER_5S' || !rm.timerRunning) {
+      setHammerCountdown(null);
+      return;
+    }
+    const targetExpiry = rm.timerExpiresAt && rm.timerExpiresAt > Date.now() ? rm.timerExpiresAt : Date.now() + 5000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((targetExpiry - Date.now()) / 1000));
+      setHammerCountdown(left > 0 ? Math.min(5, left) : null);
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [state?.room?.lastAction, state?.room?.timerRunning, state?.room?.timerExpiresAt, state?.room?.lastActionTimestamp]);
 
   // Check persisted team session
   useEffect(() => {
@@ -613,6 +638,42 @@ export default function MobileBiddingPage() {
         </div>
       </header>
 
+      {/* FLOATING TOP ERROR TOAST (always visible for late bid / limit rejections) */}
+      {bidError && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl bg-rose-950/95 border-2 border-rose-500 text-rose-100 text-xs font-black shadow-[0_10px_40px_rgba(244,63,94,0.5)] flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{bidError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBidError('')}
+            className="text-rose-300 hover:text-white text-xs font-black px-1.5"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* 5-SECOND FINAL CALL COUNTDOWN BANNER (SYNCED WITH DESK & TV) */}
+      {hammerCountdown !== null && room.lastAction === 'HAMMER_5S' && (
+        <div className="w-full bg-gradient-to-r from-red-950 via-rose-900 to-red-950 border-y-2 border-amber-400 px-4 py-2.5 shadow-[0_0_30px_rgba(244,63,94,0.6)] animate-pulse">
+          <div className="max-w-md mx-auto flex items-center justify-between gap-3">
+            <div>
+              <span className="text-xs font-black uppercase tracking-widest text-amber-300 block">
+                ⚡ FINAL CALL! GOING ONCE... TWICE...
+              </span>
+              <span className="text-[11px] text-rose-100 font-semibold">
+                Raise your bid now or hammer falls!
+              </span>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-black border-2 border-amber-400 text-amber-400 flex items-center justify-center font-mono font-black text-2xl shrink-0">
+              {hammerCountdown}s
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MAIN BIDDING ARENA */}
       <main className="flex-1 p-4 max-w-md mx-auto w-full flex flex-col justify-between">
         
@@ -753,82 +814,93 @@ export default function MobileBiddingPage() {
             </span>
           </div>
 
-          {/* Quick Increment Row (Strictly aligned to configured bidIncrement!) */}
-          <div className="grid grid-cols-3 gap-2">
-            {[bidStep, bidStep * 2, bidStep * 5].map((inc) => {
-              const targetAmount = room.currentBiddingTeamId ? currentBid + inc : Math.max(basePrice, basePrice + inc - bidStep);
-              const canAfford = targetAmount <= maxAllowedBid && targetAmount <= currentTeam.remainingPurse;
-              return (
-                <button
-                  key={inc}
-                  type="button"
-                  onClick={() => handlePlaceBid(targetAmount)}
-                  disabled={
-                    biddingLoading ||
-                    !isAuctionActive ||
-                    !canAfford ||
-                    isSquadFull ||
-                    isLeadingBidder ||
-                    !currentPlayer ||
-                    room.lastAction === 'SOLD' ||
-                    room.lastAction === 'UNSOLD'
-                  }
-                  className="py-2.5 px-1 rounded-xl bg-slate-900 border border-slate-700 text-center text-xs font-black text-amber-400 hover:border-amber-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95"
-                >
-                  +₹{inc.toLocaleString('en-IN')}
-                </button>
-              );
-            })}
-          </div>
+          {/* Quick Increment Row & Main Bid Button (Strictly hidden/locked once SOLD or UNSOLD!) */}
+          {room.lastAction === 'SOLD' || room.lastAction === 'UNSOLD' ? (
+            <div className="w-full py-4 px-4 rounded-2xl bg-slate-900/95 border-2 border-slate-700 text-center">
+              <span className="text-xs font-black uppercase tracking-widest text-slate-300 block">
+                {room.lastAction === 'SOLD'
+                  ? '🔒 AUCTION CLOSED — PLAYER SOLD'
+                  : '🔒 AUCTION CLOSED — PLAYER UNSOLD'}
+              </span>
+              <span className="text-[11px] text-slate-400 block mt-0.5">
+                Bidding locked • Waiting for auctioneer to bring next player
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                {[bidStep, bidStep * 2, bidStep * 5].map((inc) => {
+                  const targetAmount = room.currentBiddingTeamId ? currentBid + inc : Math.max(basePrice, basePrice + inc - bidStep);
+                  const canAfford = targetAmount <= maxAllowedBid && targetAmount <= liveTeam.remainingPurse;
+                  return (
+                    <button
+                      key={inc}
+                      type="button"
+                      onClick={() => handlePlaceBid(targetAmount)}
+                      disabled={
+                        biddingLoading ||
+                        !isAuctionActive ||
+                        !canAfford ||
+                        isSquadFull ||
+                        isLeadingBidder ||
+                        !currentPlayer
+                      }
+                      className="py-2.5 px-1 rounded-xl bg-slate-900 border border-slate-700 text-center text-xs font-black text-amber-400 hover:border-amber-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95"
+                    >
+                      +₹{inc.toLocaleString('en-IN')}
+                    </button>
+                  );
+                })}
+              </div>
 
-          {/* MAIN GIANT BID ACTION */}
-          <button
-            type="button"
-            onClick={() => handlePlaceBid(nextMinBid)}
-            disabled={
-              biddingLoading ||
-              !isAuctionActive ||
-              !hasEnoughPurse ||
-              isSquadFull ||
-              isLeadingBidder ||
-              !currentPlayer ||
-              room.lastAction === 'SOLD' ||
-              room.lastAction === 'UNSOLD'
-            }
-            className={`w-full py-5 rounded-2xl font-black text-lg uppercase tracking-wider shadow-2xl flex items-center justify-center gap-3 transition-all transform active:scale-95 ${
-              isLeadingBidder
-                ? 'bg-emerald-600 text-white cursor-default opacity-90'
-                : !hasEnoughPurse
-                ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                : isSquadFull
-                ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                : !isAuctionActive
-                ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                : 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 shadow-[0_0_30px_rgba(245,158,11,0.5)]'
-            }`}
-          >
-            {biddingLoading ? (
-              <span>Submitting Bid...</span>
-            ) : isLeadingBidder ? (
-              <>
-                <CheckCircle2 className="w-6 h-6 text-white" />
-                <span>You Hold Leading Bid</span>
-              </>
-            ) : !hasEnoughPurse ? (
-              <span>Max Bid Limit (₹{maxAllowedBid.toLocaleString('en-IN')})</span>
-            ) : isSquadFull ? (
-              <span>Squad Limit Reached ({currentTeam.maxPlayers})</span>
-            ) : isAuctionCompleted ? (
-              <span>🏆 Auction Complete — All Teams Full</span>
-            ) : !isAuctionActive ? (
-              <span>Auction Currently Paused</span>
-            ) : (
-              <>
-                <Zap className="w-6 h-6 fill-slate-950" />
-                <span>RAISE BID TO ₹ {nextMinBid.toLocaleString('en-IN')}</span>
-              </>
-            )}
-          </button>
+              {/* MAIN GIANT BID ACTION */}
+              <button
+                type="button"
+                onClick={() => handlePlaceBid(nextMinBid)}
+                disabled={
+                  biddingLoading ||
+                  !isAuctionActive ||
+                  !hasEnoughPurse ||
+                  isSquadFull ||
+                  isLeadingBidder ||
+                  !currentPlayer
+                }
+                className={`w-full py-5 rounded-2xl font-black text-lg uppercase tracking-wider shadow-2xl flex items-center justify-center gap-3 transition-all transform active:scale-95 ${
+                  isLeadingBidder
+                    ? 'bg-emerald-600 text-white cursor-default opacity-90'
+                    : !hasEnoughPurse
+                    ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    : isSquadFull
+                    ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    : !isAuctionActive
+                    ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    : 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 shadow-[0_0_30px_rgba(245,158,11,0.5)]'
+                }`}
+              >
+                {biddingLoading ? (
+                  <span>Submitting Bid...</span>
+                ) : isLeadingBidder ? (
+                  <>
+                    <CheckCircle2 className="w-6 h-6 text-white" />
+                    <span>You Hold Leading Bid</span>
+                  </>
+                ) : !hasEnoughPurse ? (
+                  <span>Max Bid Limit (₹{maxAllowedBid.toLocaleString('en-IN')})</span>
+                ) : isSquadFull ? (
+                  <span>Squad Limit Reached ({liveTeam.maxPlayers})</span>
+                ) : isAuctionCompleted ? (
+                  <span>🏆 Auction Complete — All Teams Full</span>
+                ) : !isAuctionActive ? (
+                  <span>Auction Currently Paused</span>
+                ) : (
+                  <>
+                    <Zap className="w-6 h-6 fill-slate-950" />
+                    <span>RAISE BID TO ₹ {nextMinBid.toLocaleString('en-IN')}</span>
+                  </>
+                )}
+              </button>
+            </>
+          )}
 
           <p className="text-[10px] text-slate-500 text-center font-mono">
             Live Google Cloud Firestore Sync • Step ₹{bidStep.toLocaleString('en-IN')}

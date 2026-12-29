@@ -28,26 +28,40 @@ export default function HomePage() {
   useEffect(() => {
     const fetchTournaments = async () => {
       try {
-        setLoading(true);
-        // Clear any old stale client tournaments from localStorage
+        // Instant paint from sessionStorage if available while refreshing live data in background
+        let hadCached = false;
         try {
           localStorage.removeItem('cricbid_client_tournaments');
+          const cached = sessionStorage.getItem('cricbid_home_tournaments_v2');
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setTournaments(parsed);
+              setLoading(false);
+              hadCached = true;
+            }
+          }
         } catch (e) {}
 
-        const res = await fetch('/api/tournaments', { cache: 'no-store' });
+        if (!hadCached) setLoading(true);
+
+        const res = await fetch('/api/tournaments');
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.tournaments)) {
             setTournaments(data.tournaments);
-          } else {
+            try {
+              sessionStorage.setItem('cricbid_home_tournaments_v2', JSON.stringify(data.tournaments));
+            } catch {}
+          } else if (!hadCached) {
             setTournaments([]);
           }
-        } else {
+        } else if (!hadCached) {
           setTournaments([]);
         }
       } catch (e) {
         console.error('Error fetching tournaments:', e);
-        setTournaments([]);
+        setTournaments((prev) => prev);
       } finally {
         setLoading(false);
       }
