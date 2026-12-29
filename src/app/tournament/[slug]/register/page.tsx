@@ -11,6 +11,7 @@ import { PlayerPreviewCard } from '@/components/PlayerPreviewCard';
 import { SuccessModal } from '@/components/SuccessModal';
 import { RazorpayMockModal } from '@/components/RazorpayMockModal';
 import { LiveCounterWidget } from '@/components/LiveCounterWidget';
+import { TournamentLiveTickers } from '@/components/TournamentLiveTickers';
 import { PlayersDirectory } from '@/components/PlayersDirectory';
 import { TournamentShareBar } from '@/components/TournamentShareBar';
 import { Toast, ToastMessage, ToastType } from '@/components/Toast';
@@ -556,6 +557,9 @@ export default function TournamentRegistrationPage() {
             </div>
           </div>
         </div>
+
+        {/* Continuous Franchise & Registered Players News-Style Tickers */}
+        <TournamentLiveTickers slug={slug} players={registeredPlayers} />
 
         {/* Live Registration Counter Widget */}
         <div className="mb-6">

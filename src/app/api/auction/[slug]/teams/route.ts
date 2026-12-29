@@ -15,12 +15,15 @@ export async function GET(
     if (!slug) return NextResponse.json({ success: false, error: 'Slug required' }, { status: 400 });
 
     const teams = await getTournamentTeams(slug);
-    // Sanitize secretPin for public list
+    // Sanitize secretPin and keep logo URLs lightweight for fast public rendering
     const publicTeams = teams.map((t) => ({
       id: t.id,
       name: t.name,
       shortName: t.shortName,
-      logoUrl: t.logoUrl,
+      logoUrl:
+        t.logoUrl && t.logoUrl.startsWith('data:image/') && t.id
+          ? `/api/team-logo/${encodeURIComponent(t.id)}`
+          : t.logoUrl || '',
       color: t.color,
       totalPurse: t.totalPurse,
       remainingPurse: t.remainingPurse,
