@@ -110,13 +110,21 @@ export default function AdminPage() {
 
     if (!file.type.startsWith('image/')) {
       alert('Please upload a valid image file (JPG, PNG, WEBP)');
+      e.target.value = '';
       return;
     }
 
     try {
       setIsUploadingAdminBanner(true);
-      const base64 = await compressImage(file, 1000, 560, 0.75);
-      if (isEditMode && editingTournament) {
+      let base64 = await compressImage(file, 1000, 560, 0.78);
+      // Guarantee size fits comfortably inside Firestore 1MB document limit
+      if (base64.length > 780000) {
+        base64 = await compressImage(file, 820, 460, 0.62);
+      }
+      if (base64.length > 850000) {
+        base64 = await compressImage(file, 680, 380, 0.5);
+      }
+      if (isEditMode) {
         setEditingTournament((prev) => prev ? ({ ...prev, bannerUrl: base64 }) : null);
       } else {
         setCreateForm((prev) => ({ ...prev, bannerUrl: base64 }));
@@ -126,6 +134,8 @@ export default function AdminPage() {
       alert('Failed to process image. Please try another photo.');
     } finally {
       setIsUploadingAdminBanner(false);
+      // Always reset file input so selecting the same file again triggers onChange
+      e.target.value = '';
     }
   };
 
@@ -1536,6 +1546,11 @@ export default function AdminPage() {
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent" />
+                  {editingTournament.bannerUrl?.startsWith('data:image/') && (
+                    <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black uppercase tracking-wide shadow">
+                      ✓ New Banner Ready — Save Changes
+                    </div>
+                  )}
                   <div className="absolute bottom-2 left-2 text-[11px] font-bold text-white truncate max-w-[80%]">
                     {editingTournament.title || 'Tournament Title Preview'}
                   </div>

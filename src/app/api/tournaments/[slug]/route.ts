@@ -39,7 +39,7 @@ export async function GET(
       bannerUrl:
         tournament.bannerUrl && !tournament.bannerUrl.startsWith('data:image/')
           ? tournament.bannerUrl
-          : `/api/tournament-banner/${encodeURIComponent(tournament.slug)}`,
+          : `/api/tournament-banner/${encodeURIComponent(tournament.slug)}?v=${encodeURIComponent(tournament.bannerUpdatedAt || 'v2')}`,
       registrationDeadline: tournament.registrationDeadline,
       auctionDate: tournament.auctionDate,
       isPaid: Boolean(tournament.isPaid),

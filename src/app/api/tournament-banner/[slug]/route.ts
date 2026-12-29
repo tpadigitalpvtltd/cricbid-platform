@@ -85,12 +85,18 @@ export async function GET(
     }
 
     if (!bannerUrl) {
-      return NextResponse.redirect(DEFAULT_BANNER, 302);
+      return NextResponse.redirect(DEFAULT_BANNER, {
+        status: 302,
+        headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' },
+      });
     }
 
-    // 4. If HTTP URL, redirect
+    // 4. If HTTP URL, redirect (never cache redirect so future custom uploads appear instantly)
     if (bannerUrl.startsWith('http://') || bannerUrl.startsWith('https://')) {
-      return NextResponse.redirect(bannerUrl, 302);
+      return NextResponse.redirect(bannerUrl, {
+        status: 302,
+        headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' },
+      });
     }
 
     // 5. If base64 data URI, decode and serve as raw binary image
@@ -118,9 +124,15 @@ export async function GET(
       }
     }
 
-    return NextResponse.redirect(DEFAULT_BANNER, 302);
+    return NextResponse.redirect(DEFAULT_BANNER, {
+      status: 302,
+      headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' },
+    });
   } catch (err) {
     console.error('Error in GET /api/tournament-banner/[slug]:', err);
-    return NextResponse.redirect(DEFAULT_BANNER, 302);
+    return NextResponse.redirect(DEFAULT_BANNER, {
+      status: 302,
+      headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' },
+    });
   }
 }

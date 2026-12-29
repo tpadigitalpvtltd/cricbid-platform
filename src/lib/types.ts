@@ -45,6 +45,7 @@ export interface Tournament {
   city: string;
   venue: string;
   bannerUrl: string;
+  bannerUpdatedAt?: string;
   registrationDeadline: string;
   auctionDate: string;
   googleSheetUrl: string;

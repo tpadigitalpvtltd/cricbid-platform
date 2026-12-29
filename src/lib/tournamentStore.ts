@@ -80,6 +80,7 @@ function mapDbTournamentToModel(row: any): Tournament {
     city: row.city,
     venue: row.venue,
     bannerUrl: row.banner_url || '',
+    bannerUpdatedAt: row.banner_updated_at ? String(row.banner_updated_at) : undefined,
     registrationDeadline: row.registration_deadline || '',
     auctionDate: row.auction_date || '',
     isPaid: Boolean(row.is_paid),
@@ -227,11 +228,18 @@ export function getAllTournaments(): Tournament[] {
   return readTournamentsFromFile();
 }
 
+export function buildBannerProxyUrl(slug: string, bannerUpdatedAt?: string, rawBannerUrl?: string): string {
+  const version =
+    bannerUpdatedAt ||
+    (rawBannerUrl && rawBannerUrl.startsWith('data:image/') ? String(rawBannerUrl.length) : 'v2');
+  return `/api/tournament-banner/${encodeURIComponent(slug)}?v=${encodeURIComponent(version)}`;
+}
+
 export async function getAllTournamentsAsync(): Promise<Tournament[]> {
   try {
     const query = supabase
       .from('tournaments')
-      .select('id, slug, title, tagline, city, venue, registration_deadline, auction_date, is_paid, entry_fee, organizer_name, organizer_contact, registered_count, created_at')
+      .select('id, slug, title, tagline, city, venue, banner_updated_at, registration_deadline, auction_date, is_paid, entry_fee, organizer_name, organizer_contact, registered_count, created_at')
       .order('created_at', { ascending: false });
 
     const { data, error } = await withTimeout(query, 8000);
@@ -241,7 +249,7 @@ export async function getAllTournamentsAsync(): Promise<Tournament[]> {
         .filter((row) => !row.slug?.toLowerCase().startsWith('public-injected-paid-tournament'))
         .map((row) => {
           const m = mapDbTournamentToModel(row);
-          m.bannerUrl = `/api/tournament-banner/${encodeURIComponent(m.slug)}`;
+          m.bannerUrl = buildBannerProxyUrl(m.slug, m.bannerUpdatedAt);
           return m;
         });
       saveTournamentsToFile(mapped);
@@ -256,7 +264,10 @@ export async function getAllTournamentsAsync(): Promise<Tournament[]> {
     .filter((t) => !t.slug?.toLowerCase().startsWith('public-injected-paid-tournament'))
     .map((t) => ({
       ...t,
-      bannerUrl: t.bannerUrl || `/api/tournament-banner/${encodeURIComponent(t.slug)}`,
+      bannerUrl:
+        t.bannerUrl && !t.bannerUrl.startsWith('data:image/') && !t.bannerUrl.startsWith('/api/tournament-banner/')
+          ? t.bannerUrl
+          : buildBannerProxyUrl(t.slug, t.bannerUpdatedAt, t.bannerUrl),
     }));
 }
 
@@ -273,7 +284,7 @@ export async function getTournamentBySlugAsync(slug: string): Promise<Tournament
   try {
     const tQuery = supabase
       .from('tournaments')
-      .select('id, slug, title, tagline, city, venue, banner_url, registration_deadline, auction_date, is_paid, entry_fee, organizer_name, organizer_contact, razorpay_key_id, razorpay_key_secret, registered_count, created_at')
+      .select('id, slug, title, tagline, city, venue, banner_url, banner_updated_at, registration_deadline, auction_date, is_paid, entry_fee, organizer_name, organizer_contact, razorpay_key_id, razorpay_key_secret, registered_count, created_at')
       .ilike('slug', cleanSlug)
       .maybeSingle();
 
@@ -283,7 +294,7 @@ export async function getTournamentBySlugAsync(slug: string): Promise<Tournament
       const model = mapDbTournamentToModel(tRes.data);
       model.registeredCount = Number(tRes.data.registered_count) || 0;
       if (!model.bannerUrl || model.bannerUrl.startsWith('data:image/')) {
-        model.bannerUrl = `/api/tournament-banner/${encodeURIComponent(model.slug)}`;
+        model.bannerUrl = buildBannerProxyUrl(model.slug, model.bannerUpdatedAt, tRes.data.banner_url);
       }
       // Update warm memory cache
       const existingList = readTournamentsFromFile();
@@ -393,6 +404,7 @@ export async function createTournamentAsync(
     city: tournament.city,
     venue: tournament.venue,
     banner_url: tournament.bannerUrl,
+    banner_updated_at: String(Date.now()),
     registration_deadline: tournament.registrationDeadline,
     auction_date: tournament.auctionDate,
     is_paid: tournament.isPaid,
@@ -432,6 +444,7 @@ export async function updateTournamentAsync(
     // Guard Firestore 1MB doc limit: only save if < 900KB
     if (updates.bannerUrl.length < 900000) {
       dbUpdates.banner_url = updates.bannerUrl;
+      dbUpdates.banner_updated_at = String(Date.now());
     }
   }
   if (updates.registrationDeadline !== undefined) dbUpdates.registration_deadline = updates.registrationDeadline;
@@ -503,8 +516,24 @@ export async function updateTournamentAsync(
 
       if (!error && data) {
         updatedRecord = mapDbTournamentToModel(data);
+        if (!updatedRecord.bannerUrl || updatedRecord.bannerUrl.startsWith('data:image/')) {
+          updatedRecord.bannerUrl = buildBannerProxyUrl(
+            updatedRecord.slug,
+            updatedRecord.bannerUpdatedAt,
+            data.banner_url
+          );
+        }
       } else if (error) {
         console.error('Supabase updateTournamentAsync error:', error);
+      }
+
+      // Immediately purge server-side binary banner cache so new image renders instantaneously
+      if (dbUpdates.banner_url && (globalThis as any).__CRICBID_BANNER_CACHE__) {
+        const cacheMap = (globalThis as any).__CRICBID_BANNER_CACHE__ as Map<string, any>;
+        cacheMap.delete(idOrSlug.trim().toLowerCase());
+        if (updatedRecord?.slug) {
+          cacheMap.delete(updatedRecord.slug.trim().toLowerCase());
+        }
       }
     } catch (err) {
       console.error('Supabase updateTournamentAsync exception:', err);
