@@ -27,7 +27,10 @@ import { RegistrationSubmission } from './types';
 const isServerless = Boolean(
   process.env.VERCEL ||
   process.env.AWS_LAMBDA_FUNCTION_NAME ||
-  process.env.NETLIFY
+  process.env.NETLIFY ||
+  process.env.K_SERVICE ||
+  process.env.GOOGLE_CLOUD_PROJECT ||
+  process.env.FIREBASE_CONFIG
 );
 
 const STORAGE_DIR = isServerless
@@ -123,6 +126,8 @@ function readLocalData(): LocalAuctionData {
 
 function saveLocalData(data: LocalAuctionData): void {
   globalThis.__CRICBID_AUCTION_DATA__ = data;
+  // Never block the Node.js event loop with synchronous disk writes on Cloud Run / serverless!
+  if (isServerless) return;
   try {
     ensureStorageDir();
     fs.writeFileSync(AUCTION_DATA_FILE, JSON.stringify(data, null, 2));
@@ -1163,6 +1168,46 @@ export function buildFullAuctionStateSync(params: {
 }
 
 /**
+ * Unified 1-Read Authoritative State Loader:
+ * ALWAYS reads the 1-Document Atomic Snapshot (`auction_snapshots/{slug}`) first so
+ * GET polling, POST /bid, and POST /action NEVER suffer split-brain across Cloud Run instances!
+ */
+async function loadAuthoritativeAuctionState(cleanSlug: string): Promise<{
+  room: AuctionRoom;
+  teams: TournamentTeam[];
+  playerStates: Record<string, AuctionPlayerState>;
+  bids: AuctionBid[];
+  fromSnapshot: boolean;
+}> {
+  const snapshot = isSupabaseHealthy() ? await loadAuctionSnapshotFromFirestore(cleanSlug) : null;
+  if (snapshot) {
+    const local = readLocalData();
+    local.rooms[cleanSlug] = snapshot.room;
+    local.teams[cleanSlug] = snapshot.teams;
+    local.teamsInitialized[cleanSlug] = true;
+    local.playerStates[cleanSlug] = snapshot.playerStates;
+    local.bids[cleanSlug] = snapshot.bids;
+    TEAMS_CACHE[cleanSlug] = { data: snapshot.teams, timestamp: Date.now() };
+    return {
+      room: snapshot.room,
+      teams: snapshot.teams,
+      playerStates: snapshot.playerStates,
+      bids: snapshot.bids,
+      fromSnapshot: true,
+    };
+  }
+
+  const [room, teams, playerStates, bids] = await Promise.all([
+    getAuctionRoom(cleanSlug),
+    getTournamentTeams(cleanSlug),
+    getAuctionPlayerStates(cleanSlug),
+    getAuctionBids(cleanSlug, 15),
+  ]);
+
+  return { room, teams, playerStates, bids, fromSnapshot: false };
+}
+
+/**
  * Retrieve the full consolidated state for the auction engine
  */
 export async function getFullAuctionState(slug: string): Promise<FullAuctionState | null> {
@@ -1177,41 +1222,15 @@ export async function getFullAuctionState(slug: string): Promise<FullAuctionStat
   const tournament = await getTournamentBySlugAsync(cleanSlug);
   if (!tournament) return null;
 
-  // FAST PATH (1 SINGLE FIRESTORE READ!): Load atomic auction snapshot first
-  const [snapshot, rawPlayers] = await Promise.all([
-    isSupabaseHealthy() ? loadAuctionSnapshotFromFirestore(cleanSlug) : Promise.resolve(null),
+  // FAST PATH (1 SINGLE FIRESTORE READ!): Load atomic auction snapshot + cached players in parallel
+  const [authState, rawPlayers] = await Promise.all([
+    loadAuthoritativeAuctionState(cleanSlug),
     getAuctionTournamentPlayers(cleanSlug),
   ]);
 
-  let room: AuctionRoom;
-  let teams: TournamentTeam[];
-  let playerStates: Record<string, AuctionPlayerState>;
-  let bids: AuctionBid[];
-
-  if (snapshot) {
-    room = snapshot.room;
-    teams = snapshot.teams;
-    playerStates = snapshot.playerStates;
-    bids = snapshot.bids;
-    // Mirror into local memory
-    const local = readLocalData();
-    local.rooms[cleanSlug] = room;
-    local.teams[cleanSlug] = teams;
-    local.teamsInitialized[cleanSlug] = true;
-    local.playerStates[cleanSlug] = playerStates;
-    local.bids[cleanSlug] = bids;
-    TEAMS_CACHE[cleanSlug] = { data: teams, timestamp: Date.now() };
-  } else {
-    [room, teams, playerStates, bids] = await Promise.all([
-      getAuctionRoom(cleanSlug),
-      getTournamentTeams(cleanSlug),
-      getAuctionPlayerStates(cleanSlug),
-      getAuctionBids(cleanSlug, 15),
-    ]);
-    // Bootstrap the 1-doc snapshot in background so all future polls cost only 1 read!
-    if (isSupabaseHealthy()) {
-      saveAuctionSnapshotToFirestore(cleanSlug, { room, teams, playerStates, bids }).catch(() => {});
-    }
+  const { room, teams, playerStates, bids, fromSnapshot } = authState;
+  if (!fromSnapshot && isSupabaseHealthy()) {
+    saveAuctionSnapshotToFirestore(cleanSlug, { room, teams, playerStates, bids }).catch(() => {});
   }
 
   const fullState = buildFullAuctionStateSync({
@@ -1315,13 +1334,12 @@ export async function placeAuctionBid(params: {
   const { slug, teamId, amount, playerId, secretPin } = params;
   const cleanSlug = slug.toLowerCase();
 
-  // NOTE: Never overwrite room.currentBid from clientSync before validating a bid,
-  // otherwise an optimistic client state causes self-rejection (HTTP 400).
-  const [room, teams, rawPlayers] = await Promise.all([
-    getAuctionRoom(cleanSlug),
-    getTournamentTeams(cleanSlug),
+  // FAST 1-READ PATH: Always load from the authoritative 1-doc Firestore snapshot!
+  const [authState, rawPlayers] = await Promise.all([
+    loadAuthoritativeAuctionState(cleanSlug),
     getAuctionTournamentPlayers(cleanSlug),
   ]);
+  const { room, teams, playerStates, bids: recentBids } = authState;
 
   if (room.status !== 'ACTIVE') {
     return { success: false, error: 'Auction is currently paused or waiting.' };
@@ -1431,12 +1449,7 @@ export async function placeAuctionBid(params: {
   local.bids[cleanSlug].unshift(bidRecord);
   saveLocalData(local);
 
-  const [playerStates, recentBids] = await Promise.all([
-    getAuctionPlayerStates(cleanSlug),
-    getAuctionBids(cleanSlug, 14),
-  ]);
-
-  const allBids = [bidRecord, ...recentBids];
+  const allBids = [bidRecord, ...(recentBids || [])].slice(0, 15);
 
   const fullState = buildFullAuctionStateSync({
     slug: cleanSlug,
@@ -1449,13 +1462,14 @@ export async function placeAuctionBid(params: {
 
   // Save atomically into 1-doc Firestore snapshot (1 single write -> zero desync!)
   await saveAuctionSnapshotToFirestore(cleanSlug, {
-    room,
-    teams,
+    room: fullState.room,
+    teams: fullState.teams,
     playerStates,
     bids: allBids,
   });
 
-  // Broadcast realtime update with the complete state to all viewers in background (non-blocking for sub-15ms response!)
+  // Immediately update warm cache & broadcast in background
+  delete AUCTION_STATE_CACHE[cleanSlug];
   setCachedAuctionState(cleanSlug, fullState);
   broadcastAuctionUpdate(cleanSlug, 'BID_PLACED', {
     bid: bidRecord,
@@ -1503,29 +1517,30 @@ export async function executeAuctioneerAction(params: {
   const { slug, action, payload, clientSync } = params;
   const cleanSlug = slug.toLowerCase();
 
-  if (clientSync) {
-    applyClientSyncSnapshot(cleanSlug, clientSync);
-  }
-  if (action === 'SYNC_FULL_STATE' && payload) {
-    applyClientSyncSnapshot(cleanSlug, payload);
+  // Only apply clientSync when Firestore is offline (never let stale browser cache overwrite live Firestore snapshot!)
+  if (!isSupabaseHealthy()) {
+    if (clientSync) {
+      applyClientSyncSnapshot(cleanSlug, clientSync);
+    }
+    if (action === 'SYNC_FULL_STATE' && payload) {
+      applyClientSyncSnapshot(cleanSlug, payload);
+    }
   }
 
-  let [room, teams, rawPlayers, playerStates] = await Promise.all([
-    getAuctionRoom(cleanSlug),
-    getTournamentTeams(cleanSlug),
+  const [authState, rawPlayers] = await Promise.all([
+    loadAuthoritativeAuctionState(cleanSlug),
     getAuctionTournamentPlayers(cleanSlug),
-    getAuctionPlayerStates(cleanSlug),
   ]);
+  let { room, teams, playerStates, bids: snapshotBids } = authState;
 
   if (action === 'SYNC_FULL_STATE') {
-    const bids = await getAuctionBids(cleanSlug, 15);
     const fullState = buildFullAuctionStateSync({
       slug: cleanSlug,
       room,
       teams,
       rawPlayers,
       playerStates,
-      bids,
+      bids: snapshotBids,
     });
     setCachedAuctionState(cleanSlug, fullState);
     return { success: true, state: fullState };
@@ -1601,8 +1616,9 @@ export async function executeAuctioneerAction(params: {
     if (!player) return { success: false, error: 'Player not found in tournament pool' };
 
     const existingState = playerStates[player.registrationId];
+    const wasPreviouslySold = Boolean(existingState && existingState.status === 'SOLD');
     // If player was previously SOLD, automatically refund the previous team!
-    if (existingState && existingState.status === 'SOLD' && existingState.soldToTeamId) {
+    if (wasPreviouslySold && existingState?.soldToTeamId) {
       const prevTeam = teams.find((t) => t.id === existingState.soldToTeamId);
       if (prevTeam) {
         prevTeam.remainingPurse += existingState.soldPrice || 0;
@@ -1618,7 +1634,7 @@ export async function executeAuctioneerAction(params: {
     room.currentBiddingTeamId = null;
     room.timerSeconds = room.timerSeconds || 10;
     room.timerRunning = room.status === 'ACTIVE';
-    room.lastAction = 'NEXT';
+    room.lastAction = wasPreviouslySold || action === 'REAUCTION_PLAYER' ? 'UNDO' : 'NEXT';
     room.lastActionTimestamp = Date.now();
 
     const newPState: AuctionPlayerState = {
@@ -1636,7 +1652,7 @@ export async function executeAuctioneerAction(params: {
 
     await Promise.all([
       saveAuctionRoom(room),
-      saveAuctionPlayerState(newPState),
+      saveAuctionPlayerState(newPState, { allowOverwriteSold: true }),
     ]);
   } else if (action === 'NEXT_PLAYER' || action === 'PREV_PLAYER') {
     // If previous stage player was IN_AUCTION (strictly NOT SOLD or UNSOLD), return them to PENDING
@@ -2219,8 +2235,8 @@ export async function executeAuctioneerAction(params: {
     rawPlayers.unshift(newPlayerSub);
   }
 
-  // Load recent bids
-  const bids = await getAuctionBids(cleanSlug, 15);
+  // Use snapshot bids (avoids an extra Firestore query on every action!)
+  const bids = action === 'RESET_AUCTION' ? [] : (snapshotBids || []);
 
   // Synchronously assemble the complete full state in 0ms!
   const fullState = buildFullAuctionStateSync({
@@ -2232,7 +2248,7 @@ export async function executeAuctioneerAction(params: {
     bids,
   });
 
-  // Atomically commit full live state into 1-doc Firestore snapshot (1 single write -> zero desync across Lambdas!)
+  // Atomically commit full live state into 1-doc Firestore snapshot (1 single write -> zero desync across Cloud Run!)
   await saveAuctionSnapshotToFirestore(cleanSlug, {
     room: fullState.room,
     teams: fullState.teams,
@@ -2240,7 +2256,8 @@ export async function executeAuctioneerAction(params: {
     bids: action === 'RESET_AUCTION' ? [] : fullState.recentBids,
   }).catch((e) => console.error(e));
 
-  // Broadcast the full updated state to all connected screens in background (non-blocking for sub-25ms response!)
+  // Immediately refresh warm cache & broadcast in background
+  delete AUCTION_STATE_CACHE[cleanSlug];
   setCachedAuctionState(cleanSlug, fullState);
   broadcastAuctionUpdate(cleanSlug, 'STATE_UPDATE', {
     action,

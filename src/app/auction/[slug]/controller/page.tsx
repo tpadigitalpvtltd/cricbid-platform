@@ -135,6 +135,34 @@ function saveLocalSoldLock(
   } catch {}
 }
 
+function clearAllLocalSoldLocks(slug: string | undefined) {
+  if (!slug || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(`cricbid_sold_lock_${slug.toLowerCase()}`);
+  } catch {}
+}
+
+function syncLocalSoldLocksFromServer(slug: string | undefined, soldHistory: SoldRecord[] | undefined) {
+  if (!slug || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const cleanSlug = slug.toLowerCase();
+    const freshMap: Record<string, any> = {};
+    (soldHistory || []).forEach((sh) => {
+      const pid = sh?.player?.registrationId;
+      if (pid) {
+        freshMap[pid] = {
+          playerId: pid,
+          soldPrice: sh.soldPrice || 0,
+          soldToTeamId: sh.team?.id || '',
+          soldTeamName: sh.team?.name || '',
+          soldAt: sh.soldAt || new Date().toISOString(),
+        };
+      }
+    });
+    window.localStorage.setItem(`cricbid_sold_lock_${cleanSlug}`, JSON.stringify(freshMap));
+  } catch {}
+}
+
 function removeLocalSoldLock(slug: string | undefined, playerId?: string) {
   if (!slug || !playerId || typeof window === 'undefined' || !window.localStorage) return;
   try {
@@ -218,10 +246,20 @@ function mergeStateSafe(prev: FullAuctionState | null, incoming: FullAuctionStat
 
   const cleanSlug = (incoming.room?.tournamentSlug || prev.room?.tournamentSlug || '').toLowerCase();
   const customPlayersMap = getLocalCustomPlayersMap(cleanSlug);
-  const soldLockMap = getLocalSoldLockMap(cleanSlug);
+  const isAuthoritativeRevert =
+    incoming.room?.lastAction === 'UNDO' ||
+    incoming.room?.lastAction === 'RESET' ||
+    incoming.room?.lastAction === 'UNSOLD';
 
-  // Also absorb any SOLD players from prev.playersQueue into soldLockMap unless explicit UNDO
-  if (incoming.room?.lastAction !== 'UNDO') {
+  // When server confirms UNDO / RESET / UNSOLD, sync soldLockMap FROM server's authoritative soldHistory
+  // so undone or re-auctioned players NEVER stay stuck as SOLD in localStorage!
+  if (isAuthoritativeRevert) {
+    syncLocalSoldLocksFromServer(cleanSlug, incoming.soldHistory);
+  }
+  const soldLockMap = isAuthoritativeRevert ? {} : getLocalSoldLockMap(cleanSlug);
+
+  // Also absorb any SOLD players from prev.playersQueue into soldLockMap unless explicit UNDO/RESET
+  if (!isAuthoritativeRevert) {
     (prev.playersQueue || []).forEach((pq: any) => {
       const pid = pq?.player?.registrationId;
       if (pid && pq.status === 'SOLD' && (pq.soldToTeamId || pq.soldTeamName)) {
@@ -623,9 +661,12 @@ export default function AuctioneerControllerPage() {
       return;
     }
     isFetchingStateRef.current = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
       const res = await fetch(`/api/auction/${slug}?t=${Date.now()}`, {
         cache: 'no-store',
+        signal: controller?.signal,
         headers: adminPin ? { 'x-admin-pin': adminPin } : undefined,
       });
       if (res.status === 503 || res.status === 504) {
@@ -645,28 +686,11 @@ export default function AuctioneerControllerPage() {
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.state) {
-          const prevLocal = stateRef.current;
-          const serverTs = Number(json.state.room?.lastActionTimestamp) || 0;
-          const localTs = Number(prevLocal?.room?.lastActionTimestamp) || 0;
-
           setState((prev) => {
             const merged = mergeStateSafe(prev, json.state);
             stateRef.current = merged;
             return merged;
           });
-
-          // If a cold-started serverless instance is behind our active controller state, heal it immediately
-          if (prevLocal && localTs > serverTs && prevLocal.room?.lastAction !== 'INIT') {
-            fetch(`/api/auction/${slug}/action`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'SYNC_FULL_STATE',
-                adminPin: adminPin || 'Shoaib@55',
-                clientSync: buildClientSyncPayload(prevLocal),
-              }),
-            }).catch(() => {});
-          }
 
           // Sync settings state only on first load so background polling doesn't overwrite admin typing
           if (json.state.room && !hasInitializedSettings.current) {
@@ -691,6 +715,7 @@ export default function AuctioneerControllerPage() {
         } catch {}
       }
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       isFetchingStateRef.current = false;
       setLoading(false);
     }
@@ -1085,12 +1110,38 @@ export default function AuctioneerControllerPage() {
         room: { ...prev.room, timerSeconds: 10, timerRunning: false, lastAction: 'RESET', lastActionTimestamp: now },
       }));
     } else if ((action === 'SET_PLAYER' || action === 'REAUCTION_PLAYER') && payload?.playerId) {
+      if (action === 'REAUCTION_PLAYER') {
+        removeLocalSoldLock(slug, payload.playerId);
+      }
       applyOptimisticAndBroadcast((prev) => {
         const matched = prev.playersQueue.find((pq) => pq.player.registrationId === payload.playerId);
         if (!matched) return prev;
         const bp = Number(payload.basePrice) || matched.basePrice || prev.room.basePrice || 1000;
+        const wasSold = matched.status === 'SOLD';
+        const updatedTeams = wasSold && matched.soldToTeamId
+          ? prev.teams.map((t) =>
+              t.id === matched.soldToTeamId
+                ? {
+                    ...t,
+                    remainingPurse: t.remainingPurse + (matched.soldPrice || 0),
+                    boughtPlayersCount: Math.max(0, (t.boughtPlayersCount || 1) - 1),
+                  }
+                : t
+            )
+          : prev.teams;
+        const updatedQueue = prev.playersQueue.map((pq) =>
+          pq.player.registrationId === payload.playerId
+            ? { ...pq, status: 'IN_AUCTION' as const, soldPrice: null, soldToTeamId: null, soldTeamName: null }
+            : pq
+        );
+        const updatedSoldHistory = wasSold
+          ? (prev.soldHistory || []).filter((sh) => sh.player?.registrationId !== payload.playerId)
+          : prev.soldHistory;
         return {
           ...prev,
+          teams: updatedTeams,
+          playersQueue: updatedQueue,
+          soldHistory: updatedSoldHistory,
           currentPlayer: matched.player,
           currentPlayerState: {
             playerId: matched.player.registrationId,
@@ -1106,12 +1157,21 @@ export default function AuctioneerControllerPage() {
             currentBiddingTeamId: null,
             timerSeconds: 10,
             timerRunning: prev.room.status === 'ACTIVE',
-            lastAction: 'NEXT',
+            lastAction: wasSold || action === 'REAUCTION_PLAYER' ? 'UNDO' : 'NEXT',
             lastActionTimestamp: now,
           },
           currentBiddingTeam: null,
         };
       });
+    } else if (action === 'UNDO_SOLD') {
+      if (payload?.playerId) {
+        removeLocalSoldLock(slug, payload.playerId);
+      } else {
+        const lastSoldPid = stateRef.current?.soldHistory?.[stateRef.current.soldHistory.length - 1]?.player?.registrationId;
+        if (lastSoldPid) removeLocalSoldLock(slug, lastSoldPid);
+      }
+    } else if (action === 'RESET_AUCTION') {
+      clearAllLocalSoldLocks(slug);
     }
 
     if (Date.now() < serverOfflineUntilRef.current) {
@@ -1166,16 +1226,31 @@ export default function AuctioneerControllerPage() {
           setPinError('Session expired. Please enter Admin PIN again.');
         }
       } else if (json.state) {
-        // If a newer local action (e.g. Auto-Next or Next Player after SOLD) already occurred while this request was in flight,
-        // do NOT overwrite the newer client state with this older response!
-        const latestLocalTs = stateRef.current?.room?.lastActionTimestamp || 0;
-        if (latestLocalTs <= actionDispatchedAt || action === 'REAUCTION_PLAYER' || action === 'UNDO_SOLD') {
-          setState((prev) => {
-            const merged = mergeStateSafe(prev, json.state);
-            stateRef.current = merged;
-            broadcastStateToScreens(merged);
-            return merged;
-          });
+        // For authoritative state-changing actions (UNDO_SOLD, REAUCTION_PLAYER, RESET_AUCTION),
+        // sync local sold-lock from server's authoritative soldHistory and apply server state directly!
+        const isHardSyncAction =
+          action === 'REAUCTION_PLAYER' ||
+          action === 'UNDO_SOLD' ||
+          action === 'RESET_AUCTION' ||
+          action === 'MANUAL_EDIT_PLAYER_AUCTION';
+
+        if (isHardSyncAction) {
+          syncLocalSoldLocksFromServer(slug, json.state.soldHistory);
+          stateRef.current = json.state;
+          setState(json.state);
+          broadcastStateToScreens(json.state);
+        } else {
+          // If a newer local action (e.g. Auto-Next or Next Player after SOLD) already occurred while this request was in flight,
+          // do NOT overwrite the newer client state with this older response!
+          const latestLocalTs = stateRef.current?.room?.lastActionTimestamp || 0;
+          if (latestLocalTs <= actionDispatchedAt) {
+            setState((prev) => {
+              const merged = mergeStateSafe(prev, json.state);
+              stateRef.current = merged;
+              broadcastStateToScreens(merged);
+              return merged;
+            });
+          }
         }
       }
       return json;

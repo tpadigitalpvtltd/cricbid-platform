@@ -171,8 +171,13 @@ export default function MobileSpectatorLivePage() {
   const fetchState = async () => {
     if (!slug || isFetchingLiveRef.current) return;
     isFetchingLiveRef.current = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
-      const res = await fetch(`/api/auction/${slug}?view=live&t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch(`/api/auction/${slug}?view=live&t=${Date.now()}`, {
+        cache: 'no-store',
+        signal: controller?.signal,
+      });
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.state) {
@@ -180,8 +185,9 @@ export default function MobileSpectatorLivePage() {
         }
       }
     } catch (e) {
-      console.error('Fetch error:', e);
+      // Quietly recover on transient abort/network hiccup
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       isFetchingLiveRef.current = false;
       setLoading(false);
     }

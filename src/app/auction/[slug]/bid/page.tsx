@@ -255,9 +255,11 @@ export default function MobileBiddingPage() {
       if (currentTeam) {
         const updated = incomingState.teams?.find((t: TournamentTeam) => t.id === currentTeam.id);
         if (updated) {
-          setCurrentTeam(updated);
+          // Always preserve verified secretPin in local session (stripped from public responses for security)
+          const mergedTeam = { ...updated, secretPin: updated.secretPin || currentTeam.secretPin };
+          setCurrentTeam(mergedTeam);
           try {
-            localStorage.setItem(`cricbid_team_session_${slug}`, JSON.stringify(updated));
+            localStorage.setItem(`cricbid_team_session_${slug}`, JSON.stringify(mergedTeam));
           } catch {}
         }
       }
@@ -389,12 +391,16 @@ export default function MobileBiddingPage() {
       };
     });
 
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+
     try {
       setBiddingLoading(true);
       setBidError('');
       const res = await fetch(`/api/auction/${slug}/bid`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller?.signal,
         body: JSON.stringify({
           teamId: currentTeam.id,
           amount,
@@ -403,17 +409,33 @@ export default function MobileBiddingPage() {
         }),
       });
 
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
         setBidError(json.error || 'Bid rejected');
         fetchState();
       } else if (json.state) {
         setState((prev) => mergeStateSafe(prev, json.state));
+        // Instantly notify same-device tabs via BroadcastChannel & localStorage
+        try {
+          const cleanSlug = slug.toLowerCase();
+          if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+            const bc = new BroadcastChannel(`cricbid_auction_${cleanSlug}`);
+            bc.postMessage({ type: 'STATE_UPDATE', state: json.state, ts: Date.now() });
+            bc.close();
+          }
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(
+              `cricbid_live_state_${cleanSlug}`,
+              JSON.stringify({ state: { ...json.state, playersQueue: [] }, ts: Date.now() })
+            );
+          }
+        } catch {}
       }
     } catch (e: any) {
-      setBidError(e.message || 'Bidding error');
+      setBidError(e?.name === 'AbortError' ? 'Network slow — syncing latest bid...' : (e.message || 'Bidding error'));
       fetchState();
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       setBiddingLoading(false);
     }
   };
